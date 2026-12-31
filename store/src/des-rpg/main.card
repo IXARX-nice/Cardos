@@ -1,0 +1,43 @@
+faces = [4, 6, 8, 12, 20]
+idx = 1
+val = 6
+last = 0
+
+function roll_die()
+  f = faces[idx]
+  last = val
+  val = rand(1, f)
+  tone(60 + val % 16, 55)
+end
+
+function on_start()
+  roll_die()
+end
+
+function on_update()
+  if left() then
+    idx = (idx + 4) % 5
+    click()
+  elseif right() then
+    idx = (idx + 1) % 5
+    click()
+  elseif ok() or space() or up() then
+    roll_die()
+  end
+end
+
+function on_draw()
+  clear("bg")
+  f = faces[idx]
+  card(24, 28, 192, 74, "surface")
+  text(120, 36, "DE D" + str(f), "primary", "center", 1)
+  col = "text"
+  if val == f then
+    col = "ok"
+  elseif val == 1 then
+    col = "danger"
+  end
+  text(120, 56, str(val), col, "center", 3)
+  text(120, 86, "Precedent: " + str(last), "sub", "center", 1)
+  text(120, 112, "LEFT/RIGHT=Type   ENT=Lancer", "sub", "center", 1)
+end

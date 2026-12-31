@@ -33,6 +33,7 @@ void CardSystem::load() {
   s.ebookFont = p.getChar("ebookfont", s.ebookFont);
   s.dimTimeoutSec = CardLogic::normalizeDimTimeout(p.getUChar("dimsec", s.dimTimeoutSec));
   s.wallpaperPath = p.getString("wall", "");
+  s.storeUrl = p.getString("storeurl", "");
   if (s.wallpaperPath.length() && !CardLogic::isValidWallpaperPath(s.wallpaperPath.c_str())) {
     s.wallpaperPath = "";
   }
@@ -50,6 +51,7 @@ void CardSystem::save() {
   p.putChar("ebookfont", s.ebookFont);
   p.putUChar("dimsec", s.dimTimeoutSec);
   p.putString("wall", s.wallpaperPath);
+  p.putString("storeurl", s.storeUrl);
   p.end();
 }
 
@@ -88,6 +90,16 @@ void CardSystem::setDimTimeout(uint8_t sec) {
 void CardSystem::setWifiAutoBoot(bool on) {
   s.wifiAutoBoot = on;
   save();
+}
+
+void CardSystem::setStoreUrl(const String& url) {
+  s.storeUrl = url;
+  s.storeUrl.trim();
+  save();
+}
+
+String CardSystem::activeStoreUrl() const {
+  return s.storeUrl.length() ? s.storeUrl : String(STORE_DEFAULT_URL);
 }
 
 void CardSystem::setWallpaper(const String& path) {

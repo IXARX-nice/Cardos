@@ -122,3 +122,19 @@ src/apps/<app>.cpp              # une app par fichier (18 apps)
 - Horloge à `--:--` tant que le NTP n'a pas synchronisé (Wi-Fi requis).
 - BLE HID = clavier seul (pas de souris/multimédia), appairage à refaire après reboot.
 - Détails produit et raccourcis : voir `README.md`.
+
+## 9. Écosystème `.capp` & dossier unique `/cardos/` (v1.2.0)
+- **Racine unique** : au démarrage, `STO.begin()` crée exclusivement `/cardos/` à la racine (avec `application/`, `download/`, `music/`, `ir/`, `roms/`, `notes/`, `ebooks/`, `screenshots/`, `wallpapers/`, `photos/`, `system/`) et migre les anciens dossiers racine.
+- **Format `.capp`** (`include/core/capp.h` — pure C++11, testable sur hôte) : ZIP standard (`STORE` méthode 0 et `DEFLATE` méthode 8), `manifest.json` + point d'entrée `main.card` + garde-fous anti path-traversal (`isSafeAppId`, `isSafeArchiveEntry`).
+- **Règles impératives** :
+  - `AppStore` (`src/apps/appstore.cpp`) télécharge **exclusivement** dans `/cardos/download/<id>-<ver>.capp` (via `.part` puis rename). L'URL par défaut (`STORE_DEFAULT_URL`) est modifiable dans `Parametres > URL Store`.
+  - `AppInstaller` (`src/apps/appinstaller.cpp`) liste **exclusivement** `SD:/cardos/download/*.capp`.
+  - `AppRegistry` (`include/core/appregistry.h` / `src/core/appregistry.cpp`) unifie les 23 apps natives Flash (avec leurs `manifest.json` synchronisés sous `/cardos/application/<id>/`) et les apps `.capp` script découvertes dynamiquement par `reload()`.
+  - `CardScript` (`include/core/cardscript.h` / `src/core/cardscript.cpp`) est pur C++11, avec watchdog `opLimit = 25000`, stockage bac-à-sable `<appDir>/data/` et réseau HTTP limité à `PERM_WIFI`.
+  - **Exemples & catalogue** : sources dans `store/src/<id>/`, paquets `.capp` compressés dans `store/packages/`, catalogue dans `store/index.json`.
+
+### Créer et tester une app `.capp` (rappel rapide agent)
+1. Créer `store/src/<id>/manifest.json` (`type: "script"`, `apiVersion: 1`) + `main.card`.
+2. Empaqueter en ZIP (`STORE` ou `DEFLATE`) sous `store/packages/<id>-<ver>.capp`.
+3. Mettre à jour `store/index.json` avec l'URL GitHub raw et `sizeBytes`.
+4. Valider sur hôte avec `g++ -std=c++11 -Wall -Wextra -Werror` avant push.

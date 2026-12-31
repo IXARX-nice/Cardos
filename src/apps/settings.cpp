@@ -33,7 +33,7 @@ public:
       bool done = _prompt.update(in);
       draw();
       if (done) {
-        if (!_prompt.cancelled) applyTimeInput();
+        if (!_prompt.cancelled) { if (_promptMode == 1) applyStoreUrl(); else applyTimeInput(); }
       } else {
         _prompt.draw();
       }
@@ -79,8 +79,9 @@ public:
   }
 
 private:
-  static constexpr int NITEMS = 15;
+  static constexpr int NITEMS = 16;
   int _page = 0;
+  int _promptMode = 0; // 0=heure, 1=store URL
   bool _confirmFormat = false;
   TextPrompt _prompt;
   SubMenu _menu;
@@ -148,12 +149,13 @@ private:
     snprintf(_valBuf[12], 28, "ESP32-S3");
     snprintf(_valBuf[13], 28, "Reset");
     snprintf(_valBuf[14], 28, "Veille");
+    snprintf(_valBuf[15], 28, "%s", SYS.s.storeUrl.length() > 0 ? "Custom" : "GitHub");
 
     _items[0]  = {"Theme",        "5 palettes Material\nYou derivees",    "< >", _valBuf[0],  2, false, (float)(SYS.s.theme + 1) / (float)THEME_COUNT, 0};
     _items[1]  = {"Luminosite",   "Retro-eclairage ST7789",               "< >", _valBuf[1],  2, false, SYS.s.brightness / 255.f, 0};
     _items[2]  = {"Volume",       "Codec audio ES8311",                   "< >", _valBuf[2],  2, false, SYS.s.volume / 255.f, 0};
     _items[3]  = {"Auto-dim",     "Baisse ecran inactif\n(OFF ou 10-30s)","< >", _valBuf[3],  2, false, SYS.s.dimTimeoutSec / 30.f, 0};
-    _items[4]  = {"Fond d'ecran", "BMP 24bpp depuis\n/wallpapers /shots", "< >", _valBuf[4],  2, false, _walls.size() > 1 ? ((float)_wallIdx / (float)(_walls.size() - 1)) : 0.f, 0};
+    _items[4]  = {"Fond d'ecran", "BMP 24bpp depuis\n/cardos/wallpapers", "< >", _valBuf[4],  2, false, _walls.size() > 1 ? ((float)_wallIdx / (float)(_walls.size() - 1)) : 0.f, 0};
     _items[5]  = {"Silencieux",   "Coupe les effets UI",                  "ENT", _valBuf[5],  1, SYS.s.silent, 0.f, 0};
     _items[6]  = {"Wi-Fi",        "Radio STA 2.4 GHz",                    "ENT", _valBuf[6],  1, SYS.s.wifiOn, 0.f, 0};
     _items[7]  = {"Wi-Fi boot",   "Active + reconnecte\nau demarrage",    "ENT", _valBuf[7],  1, SYS.s.wifiAutoBoot, 0.f, 0};
@@ -164,6 +166,7 @@ private:
     _items[12] = {"A propos",     "SoC, Flash, Heap, SD",                 "ENT", _valBuf[12], 3, false, 0.f, 0};
     _items[13] = {"Redemarrer",   "Sauve NVS et reboot",                  "ENT", _valBuf[13], 0, false, 0.f, th().amber};
     _items[14] = {"Veille prof.", "Reveil bouton G0",                     "ENT", _valBuf[14], 0, false, 0.f, th().danger};
+    _items[15] = {"URL Store",    "Catalogue index.json\n(vide = GitHub)",    "ENT", _valBuf[15], 0, false, 0.f, th().primary};
     _menu.setItems(_items, NITEMS);
   }
 
@@ -221,6 +224,13 @@ private:
     else { toast("Echec reglage"); AudioFX::err(); }
   }
 
+  void applyStoreUrl() {
+    String u = _prompt.value;
+    u.trim();
+    SYS.setStoreUrl(u);
+    toast(u.length() == 0 ? "Store: GitHub defaut" : "URL Store enregistree", 1400);
+    AudioFX::ok();
+  }
   void activate(int i) {
     switch (i) {
       case 5: SYS.setSilent(!SYS.s.silent); break;
@@ -235,10 +245,11 @@ private:
         else { toast("NTP impossible (Wi-Fi ?)"); AudioFX::err(); }
         break;
       }
-      case 11: _prompt.open("Heure manuelle (HHMM)", SYS.clockValid() ? SYS.timeStr() : "1200", false, 5); break;
+      case 11: _promptMode = 0; _prompt.open("Heure manuelle (HHMM)", SYS.clockValid() ? SYS.timeStr() : "1200", false, 5); break;
       case 12: _page = 1; break;
       case 13: SYS.reboot(); break;
       case 14: SYS.deepSleep(); break;
+      case 15: _promptMode = 1; _prompt.open("URL index.json (vide=defaut)", SYS.s.storeUrl, false, 160); break;
       default: break;
     }
   }

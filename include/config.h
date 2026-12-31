@@ -2,7 +2,8 @@
 
 // CardOS ADV — constantes materiel M5Stack Cardputer ADV (K132-Adv, Stamp-S3A)
 
-#define CARDOS_VERSION "1.1.0"
+#define CARDOS_VERSION "1.2.0"
+#define CARDOS_API_VERSION 1
 #define CARDOS_NAME "CardOS ADV"
 
 #define DISP_W 240
@@ -37,13 +38,19 @@
 // LED RGB integree (alimentation via GPIO38, partagee avec le backlight)
 #define PIN_RGB_PWR 38
 
-// Arborescence SD attendue (creee au premier boot)
-#define DIR_MUSIC "/music"
-#define DIR_IR "/ir"
-#define DIR_ROMS "/roms"
-#define DIR_NOTES "/notes"
-#define DIR_EBOOKS "/ebooks"
-#define DIR_SHOTS "/screenshots"
-#define DIR_WALLS "/wallpapers"
-#define DIR_PHOTOS "/photos"
-#define DIR_SYSTEM "/system"
+// Dossier racine UNIQUE cree au premier demarrage : toutes les donnees vivent ici
+#define DIR_ROOT     "/cardos"
+#define DIR_APPS     "/cardos/application"
+#define DIR_DOWNLOAD "/cardos/download"
+#define DIR_MUSIC    "/cardos/music"
+#define DIR_IR       "/cardos/ir"
+#define DIR_ROMS     "/cardos/roms"
+#define DIR_NOTES    "/cardos/notes"
+#define DIR_EBOOKS   "/cardos/ebooks"
+#define DIR_SHOTS    "/cardos/screenshots"
+#define DIR_WALLS    "/cardos/wallpapers"
+#define DIR_PHOTOS   "/cardos/photos"
+#define DIR_SYSTEM   "/cardos/system"
+
+// URL par defaut du catalogue App Store (modifiable dans les Parametres)
+#define STORE_DEFAULT_URL "https://raw.githubusercontent.com/IXARX-nice/Cardos/main/store/index.json"

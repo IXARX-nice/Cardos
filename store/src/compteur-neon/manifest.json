@@ -1,0 +1,17 @@
+{
+  "id": "compteur-neon",
+  "name": "Compteur Neon",
+  "glyph": "+",
+  "color": "#34D399",
+  "version": "1.0.0",
+  "author": "CardOS Team",
+  "category": "outil",
+  "type": "script",
+  "entry": "main.card",
+  "summary": "Compteur neon persistant",
+  "apiVersion": 1,
+  "permissions": [
+    "storage",
+    "audio"
+  ]
+}

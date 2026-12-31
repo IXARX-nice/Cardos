@@ -1,0 +1,16 @@
+{
+  "id": "des-rpg",
+  "name": "Des RPG",
+  "glyph": "D6",
+  "color": "#A78BFA",
+  "version": "1.0.0",
+  "author": "CardOS Team",
+  "category": "outil",
+  "type": "script",
+  "entry": "main.card",
+  "summary": "Lanceur D4 D6 D8 D12 D20",
+  "apiVersion": 1,
+  "permissions": [
+    "audio"
+  ]
+}

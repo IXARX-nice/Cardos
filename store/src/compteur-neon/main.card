@@ -1,0 +1,38 @@
+n = num(read("count.txt"))
+goal = 100
+
+function fmt_pct(cur, maxv)
+  if maxv <= 0 then
+    return 0
+  end
+  return min(1, cur / maxv)
+end
+
+function on_start()
+  toast("Compteur Neon pret")
+end
+
+function on_update()
+  if up() or ok() or space() then
+    n = n + 1
+    click()
+    write("count.txt", str(n))
+  elseif down() then
+    n = max(0, n - 1)
+    click()
+    write("count.txt", str(n))
+  elseif pressed("r") then
+    n = 0
+    notify()
+    write("count.txt", "0")
+  end
+end
+
+function on_draw()
+  clear("bg")
+  card(16, 30, 208, 72, "surface")
+  text(120, 38, "OBJECTIF " + str(goal), "sub", "center", 1)
+  text(120, 56, str(n), "ok", "center", 3)
+  bar(28, 86, 184, 7, fmt_pct(n, goal), "ok")
+  text(120, 112, "UP/ENT +1   DOWN -1   r=RAZ", "sub", "center", 1)
+end

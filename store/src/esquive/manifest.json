@@ -1,0 +1,17 @@
+{
+  "id": "esquive",
+  "name": "Esquive",
+  "glyph": "EQ",
+  "color": "#FB7185",
+  "version": "1.0.0",
+  "author": "CardOS Team",
+  "category": "jeu",
+  "type": "script",
+  "entry": "main.card",
+  "summary": "Evitez les blocs rouges",
+  "apiVersion": 1,
+  "permissions": [
+    "storage",
+    "audio"
+  ]
+}

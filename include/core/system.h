@@ -17,7 +17,8 @@ struct Settings {
   bool torch = false;
   int8_t ebookFont = 1;       // 0=petit 1=moyen 2=grand
   uint8_t dimTimeoutSec = 20; // 0=OFF, 10, 15, 20, 25, 30
-  String wallpaperPath = "";  // ex. "/wallpapers/fond.bmp" ou "/screenshots/shot_000.bmp"
+  String wallpaperPath = "";  // ex. "/cardos/wallpapers/fond.bmp"
+  String storeUrl = "";       // vide = STORE_DEFAULT_URL
 };
 
 // Etat persistant des minuteurs / Pomodoro / Alarme (tournent en arriere-plan)
@@ -57,6 +58,8 @@ public:
   void setDimTimeout(uint8_t sec);
   void setWifiAutoBoot(bool on);
   void setWallpaper(const String& path);
+  void setStoreUrl(const String& url);
+  String activeStoreUrl() const;
 
   // Auto-dim (economie d'ecran entre 10 et 30 s, desactivable)
   void notifyActivity();

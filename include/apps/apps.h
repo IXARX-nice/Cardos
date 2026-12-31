@@ -1,5 +1,6 @@
 #pragma once
 #include "core/app.h"
+#include "core/capp.h"
 
 // Fabriques des applications (instanciation propre a chaque lancement,
 // liberation complete des buffers dans le destructeur / onExit).
@@ -22,3 +23,12 @@ AppBase* createGame2048App();
 AppBase* createChip8App();
 AppBase* createEbookApp();
 AppBase* createSettingsApp();
+
+// Ecosysteme .capp (v1.2.0)
+AppBase* createAppManagerApp();
+AppBase* createAppInstallerApp();
+AppBase* createAppStoreApp();
+AppBase* createAppStudioApp();
+AppBase* createScriptApp(const String& appDir, const CardApp::AppManifest& manifest);
+AppBase* createScriptAppFromSource(const String& appName, const String& source,
+                                   uint32_t perms = CardApp::PERM_STORAGE | CardApp::PERM_AUDIO);

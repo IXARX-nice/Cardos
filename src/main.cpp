@@ -8,11 +8,11 @@
 #include "core/storage.h"
 #include "core/input.h"
 #include "core/anim.h"
+#include "core/appregistry.h"
 #include "ui/launcher.h"
 #include "ui/quickmenu.h"
 #include "apps/apps.h"
 
-static std::vector<AppDef> g_apps;
 static Launcher* g_launcher = nullptr;
 static QuickMenu g_quick;
 static AppBase* g_app = nullptr;
@@ -30,6 +30,18 @@ static void closeApp() {
   resetInputEdges();
   resetListCursorAnim();
   if (g_launcher) g_launcher->onFocus();
+}
+
+static void launchApp(const RegisteredApp& ra) {
+  closeApp();
+  g_app = REGISTRY.createInstance(ra);
+  if (g_app) {
+    resetInputEdges();
+    resetListCursorAnim();
+    g_app->onEnter();
+    g_appEnterAnim.snapClosed();
+    g_appEnterAnim.open();
+  }
 }
 
 static void bootSplash() {
@@ -69,9 +81,9 @@ void setup() {
   uiInit();
   STO.begin();
   AudioFX::init();
-  SYS.startBootWifi(); // connexion Wi-Fi automatique non-bloquante si activee
-  buildAppRegistry(g_apps);
-  g_launcher = new Launcher(g_apps);
+  SYS.startBootWifi();
+  REGISTRY.begin();
+  g_launcher = new Launcher();
   g_appEnterAnim.openDur = 0.16f;
   g_appEnterAnim.snapOpen();
   bootSplash();
@@ -81,18 +93,15 @@ void setup() {
 
 void loop() {
   M5Cardputer.update();
-
   bool g0Clicked = M5Cardputer.BtnA.wasClicked();
   bool textMode = (!g_quick.active && g_app && g_app->wantsTextInput());
   pollInput(g_in, textMode, g0Clicked);
 
-  // Detection d'activite utilisateur (auto-dim ecran)
   bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
                          g_in.pEnter || g_in.pEsc || g_in.pTab || g_in.pShiftTab ||
                          g_in.pBackspace || g_in.pDel || g_in.pSpace || g_in.pPaneSwitch;
   if (anyUserActivity) SYS.notifyActivity();
 
-  // Taches systeme en arriere-plan (auto-dim, minuteurs/pomo/alarme, Wi-Fi boot)
   SYS.updateDim();
   SYS.tickTimers();
   SYS.tickBootWifi();
@@ -176,8 +185,18 @@ void loop() {
       g_app->onUpdate(in);
       if (g_app && g_app->finished) {
         closeApp();
-        g_launcher->draw();
-        drawStatusBar("CardOS ADV");
+        if (REGISTRY.pendingLaunchId.length() > 0) {
+          String req = REGISTRY.pendingLaunchId;
+          REGISTRY.pendingLaunchId = "";
+          const RegisteredApp* ra = REGISTRY.findById(req);
+          if (ra) launchApp(*ra);
+        }
+        if (!g_app) {
+          g_launcher->draw();
+          drawStatusBar("CardOS ADV");
+        } else if (!g_app->fullscreen()) {
+          drawStatusBar(g_app->title());
+        }
       } else if (g_app && !g_app->fullscreen()) {
         drawStatusBar(g_app->title());
       }
@@ -186,31 +205,23 @@ void loop() {
     int idx = g_launcher->update(in);
     g_launcher->draw();
     drawStatusBar("CardOS ADV");
-    if (idx >= 0 && idx < (int)g_apps.size()) {
-      g_app = g_apps[idx].create();
-      if (g_app) {
-        resetInputEdges();
-        resetListCursorAnim();
-        g_app->onEnter();
-        g_appEnterAnim.snapClosed();
-        g_appEnterAnim.open();
-      }
+    const auto& vis = REGISTRY.visibleApps();
+    if (idx >= 0 && idx < (int)vis.size()) {
+      launchApp(vis[(size_t)idx]);
     }
   }
 
-  // Capture d'ecran AVANT tout overlay (QuickMenu / Toast) pour un BMP 100% propre !
+  // Capture d'ecran AVANT tout overlay pour un BMP 100% propre
   if (g_pendingShot) {
     g_pendingShot = false;
     g_quick.snapClosed();
     if (SYS.screenshot(*CANVAS)) toast("Capture sauvee " DIR_SHOTS, 1800);
     else toast("Capture impossible (SD ?)", 2000);
   }
-
   if (g_quick.isVisible()) g_quick.draw();
   drawToast(in.dt);
   CANVAS->pushSprite(0, 0);
 
-  // Alerte batterie faible (1x / min)
   if (millis() - g_lastLowBatBeep > 60000) {
     int lvl = SYS.batteryLevel();
     if (lvl >= 0 && lvl <= 12 && !SYS.charging()) {

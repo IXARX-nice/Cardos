@@ -133,3 +133,84 @@ fois à chaque frame : aucun scintillement.
 MIT — voir [LICENSE](LICENSE). Inspiré des écosystèmes open-source M5Cardputer (UserDemo, Nemo, Bruce…).
 
 <div align="center"><i>Conçu pour la machine dans la poche. 🛠️📟</i></div>
+
+---
+
+## 📦 Écosystème d'applications `.capp` (v1.2.0)
+
+Dès le premier démarrage, CardOS ADV crée **un seul dossier racine** `/cardos/` sur la carte SD (et LittleFS en secours) contenant toutes les données :
+
+```text
+/cardos/
+  application/   # Toutes les apps (système + .capp installées)
+  download/      # Paquets .capp téléchargés (source UNIQUE d'App Installer)
+  music/  ir/  roms/  notes/  ebooks/  screenshots/  wallpapers/  photos/  system/
+```
+
+Les anciens dossiers racine (`/music`, `/notes`, `/screenshots`, etc.) sont migrés automatiquement vers `/cardos/` au démarrage.
+
+### Flux d'installation (simple comme un APK)
+1. **Store** : télécharge des paquets `.capp` directement dans **`/cardos/download/`** (sans les installer automatiquement).
+2. **Installer** : lit **uniquement** `SD:/cardos/download/*.capp`, vérifie le `manifest.json` et l'API, puis installe l'app dans `/cardos/application/<id>/`.
+3. **Apps** : gestionnaire unifié pour lancer, masquer/afficher, exporter en `.capp` ou désinstaller (les apps système `SYS` sont protégées).
+4. **Studio** : éditeur intégré pour créer, tester en direct, installer ou exporter ses propres apps directement sur le Cardputer.
+
+### Tutoriel : Créer et installer une app `.capp` en 5 minutes
+
+Un paquet `.capp` est une **archive ZIP standard** (`STORE` ou `DEFLATE`) contenant au minimum :
+- `manifest.json`
+- `main.card` (script **CardScript** exécuté dans une sandbox sans redémarrage)
+
+#### 1. Créer `manifest.json`
+```json
+{
+  "id": "mon-compteur",
+  "name": "Mon Compteur",
+  "glyph": "+",
+  "color": "#34D399",
+  "version": "1.0.0",
+  "author": "Moi",
+  "category": "outil",
+  "type": "script",
+  "entry": "main.card",
+  "summary": "Un compteur simple",
+  "apiVersion": 1,
+  "permissions": ["storage", "audio"]
+}
+```
+Permissions disponibles : `"storage"`, `"wifi"`, `"audio"`, `"ir"`, `"prefs"`.
+
+#### 2. Créer `main.card`
+```text
+n = num(read("n.txt"))
+
+function on_update()
+  if up() or ok() then
+    n = n + 1
+    click()
+    write("n.txt", str(n))
+  end
+end
+
+function on_draw()
+  clear("bg")
+  card(20, 34, 200, 68, "surface")
+  text(120, 50, str(n), "primary", "center", 3)
+  text(120, 110, "UP / ENT = +1", "sub", "center", 1)
+end
+```
+
+#### 3. Empaqueter en `.capp` (PC ou téléphone)
+```bash
+zip -r mon-compteur-1.0.0.capp manifest.json main.card
+```
+Copiez `mon-compteur-1.0.0.capp` dans `SD:/cardos/download/`, ouvrez **Installer** sur le Cardputer, validez avec **ENT** : l'app apparaît aussitôt dans le launcher !
+
+#### Référence rapide CardScript
+- **Hooks** : `on_start()`, `on_update()`, `on_draw()`, `on_exit()`
+- **Écran (240×135)** : `clear(col)`, `rect(x,y,w,h,col)`, `fill_rect(...)`, `round_rect(x,y,w,h,r,col)`, `circle(x,y,r,col)`, `fill_circle(...)`, `line(x1,y1,x2,y2,col)`, `tri(...)`, `card(x,y,w,h,col)`, `bar(x,y,w,h,frac,col)`, `text(x,y,s,col,align,size)`, `text_w(s)`
+- **Entrées** : `up()`, `down()`, `left()`, `right()`, `ok()`, `back()`, `space()`, `tab()`, `del()`, `pressed(k)`, `held(k)`, `chars()`, `dt()`
+- **Audio** : `beep(freq, ms)`, `tone(midi, ms)`, `click()`, `notify()`, `err()`
+- **Stockage privé** (`data/`) : `read(file)`, `write(file, data)`, `exists(file)`
+- **Système** : `toast(msg)`, `time_str()`, `date_str()`, `battery()`, `millis()`, `rand(lo, hi)`, `exit()`
+- **Réseau** (si `"wifi"` déclaré) : `wifi_ok()`, `http_get(url)`

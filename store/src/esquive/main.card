@@ -1,0 +1,62 @@
+px = 113
+ox = 100
+oy = 26
+sc = 0
+best = num(read("best.txt"))
+spd = 58
+dead = false
+
+function reset_game()
+  px = 113
+  ox = rand(14, 212)
+  oy = 26
+  sc = 0
+  spd = 58
+  dead = false
+end
+
+function on_update()
+  if dead then
+    if ok() or space() then
+      reset_game()
+      click()
+    end
+    return
+  end
+  step = 128 * dt()
+  if held("a") or held(",") then
+    px = max(6, px - step)
+  end
+  if held("d") or held("/") then
+    px = min(220, px + step)
+  end
+  oy = oy + spd * dt()
+  if oy > 135 then
+    oy = 24
+    ox = rand(10, 216)
+    sc = sc + 1
+    spd = min(155, spd + 4)
+    if sc > best then
+      best = sc
+      write("best.txt", str(best))
+    end
+  end
+  if oy + 12 > 114 and ox + 12 > px and ox < px + 14 then
+    dead = true
+    err()
+  end
+end
+
+function on_draw()
+  clear("bg")
+  fill_rect(0, 127, 240, 2, "outline")
+  round_rect(px, 114, 14, 11, 3, "primary")
+  round_rect(ox, oy, 12, 12, 3, "danger")
+  text(8, 25, "Score: " + str(sc), "text", "left", 1)
+  text(232, 25, "Record: " + str(best), "amber", "right", 1)
+  if dead then
+    card(38, 48, 164, 48, "surface")
+    text(120, 56, "PERDU !", "danger", "center", 2)
+    text(120, 77, "ENT / Espace = Rejouer", "sub", "center", 1)
+  end
+end

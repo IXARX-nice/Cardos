@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "compteur-neon",
+      "name": "Compteur Neon",
+      "author": "CardOS Team",
+      "version": "1.0.0",
+      "category": "outil",
+      "glyph": "+",
+      "color": "#34D399",
+      "summary": "Compteur neon persistant",
+      "url": "https://raw.githubusercontent.com/IXARX-nice/Cardos/main/store/packages/compteur-neon-1.0.0.capp",
+      "sizeBytes": 792,
+      "apiVersion": 1
+    },
+    {
+      "id": "des-rpg",
+      "name": "Des RPG",
+      "author": "CardOS Team",
+      "version": "1.0.0",
+      "category": "outil",
+      "glyph": "D6",
+      "color": "#A78BFA",
+      "summary": "Lanceur D4 D6 D8 D12 D20",
+      "url": "https://raw.githubusercontent.com/IXARX-nice/Cardos/main/store/packages/des-rpg-1.0.0.capp",
+      "sizeBytes": 792,
+      "apiVersion": 1
+    },
+    {
+      "id": "esquive",
+      "name": "Esquive",
+      "author": "CardOS Team",
+      "version": "1.0.0",
+      "category": "jeu",
+      "glyph": "EQ",
+      "color": "#FB7185",
+      "summary": "Evitez les blocs rouges",
+      "url": "https://raw.githubusercontent.com/IXARX-nice/Cardos/main/store/packages/esquive-1.0.0.capp",
+      "sizeBytes": 966,
+      "apiVersion": 1
+    }
+  ]
+}
