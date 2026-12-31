@@ -1,6 +1,9 @@
 name: Build CardOS ADV
 
 # Compilation automatique dans le cloud GitHub (aucune installation requise).
+# Note: ce depot est en format d'objets SHA-256, ou actions/checkout echoue
+# ("couldn't find remote ref <sha>"). On telecharge donc les sources via
+# l'API tarball de GitHub, ce qui contourne le probleme de facon fiable.
 on:
   push:
   pull_request:
@@ -10,7 +13,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Telecharger les sources (API tarball)
+        run: |
+          mkdir -p src
+          curl -fsSL -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/tarball/${{ github.ref_name }}" \
+            -o src.tar.gz
+          tar xzf src.tar.gz -C src --strip-components=1
+          ls src
 
       - name: Python
         uses: actions/setup-python@v5
@@ -18,11 +28,13 @@ jobs:
           python-version: "3.11"
 
       - name: Installer PlatformIO
+        working-directory: src
         run: |
           python -m pip install --upgrade pip
           pip install platformio
 
       - name: Compiler le firmware
+        working-directory: src
         run: pio run
 
       - name: Publier le binaire (a telecharger depuis l'onglet Actions)
@@ -30,7 +42,7 @@ jobs:
         with:
           name: cardos-adv-firmware
           path: |
-            .pio/build/cardputer-adv/firmware.bin
-            .pio/build/cardputer-adv/bootloader.bin
-            .pio/build/cardputer-adv/partitions.bin
+            src/.pio/build/cardputer-adv/firmware.bin
+            src/.pio/build/cardputer-adv/bootloader.bin
+            src/.pio/build/cardputer-adv/partitions.bin
           if-no-files-found: error
