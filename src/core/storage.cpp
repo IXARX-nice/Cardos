@@ -39,7 +39,7 @@ std::vector<FSEntry> Storage::list(fs::FS* fs, const String& path) {
     FSEntry en;
     en.name = e.name();
     en.isDir = e.isDirectory();
-    en.size = e.isDir ? 0 : (uint32_t)e.size();
+    en.size = en.isDir ? 0 : (uint32_t)e.size();
     out.push_back(en);
     e = dir.openNextFile();
   }
