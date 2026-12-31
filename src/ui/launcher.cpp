@@ -149,7 +149,7 @@ void Launcher::draw() {
   CANVAS->fillEllipse(24, scrH() + 8, 78, 44, mixColor(t.secondary, t.surfaceContainerLowest, 0.89f));
 
   // Header interne compact style Bruce (nom OS + compteur + raccourci Tab)
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(middle_left);
   CANVAS->fillRect(8, CONTENT_Y + 4, 3, 9, t.primary);
   CANVAS->setTextColor(t.text);
@@ -208,13 +208,13 @@ void Launcher::draw() {
       // Pastille glyphe
       uint32_t badgeBg = sel ? a.color : mixColor(a.color, t.surfaceContainerHigh, 0.62f);
       CANVAS->fillRoundRect(cx + (tileW - 24) / 2, cy + 4, 24, 18, 6, badgeBg);
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(sel ? contrastOn(a.color) : t.text);
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString(a.glyph, cx + tileW / 2, cy + 13);
 
       // Libelle tronque proprement
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       truncateText(a.name, tileW - 4, nmBuf, sizeof(nmBuf));
       CANVAS->setTextColor(sel ? t.onPrimaryContainer : t.sub);
       CANVAS->drawString(nmBuf, cx + tileW / 2, cy + tileH - 7);
@@ -235,7 +235,7 @@ void Launcher::draw() {
     dx += dw + 4;
   }
 
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(middle_left);
   CANVAS->setTextColor(t.sub);
   CANVAS->drawString("WASD/;.,/", 6, dotY);

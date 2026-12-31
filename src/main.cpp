@@ -48,11 +48,11 @@ static void bootSplash() {
     CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
     CANVAS->fillRect(x + 14, y, 36, 2, t.primary);
 
-    CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+    CANVAS->setFont(&fonts::FreeSans9pt7b);
     CANVAS->setTextColor(t.primary);
     CANVAS->setTextDatum(middle_center);
     CANVAS->drawString(CARDOS_NAME, scrW() / 2, y + 22);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->drawString("v" CARDOS_VERSION "  ESP32-S3  240x135", scrW() / 2, y + 39);
     CANVAS->setTextDatum(top_left);
@@ -151,7 +151,7 @@ void loop() {
   // --- Lampe torche : ecran blanc luminosite max ---
   if (SYS.s.torch) {
     CANVAS->fillScreen(0xFFFFFF);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(0x555555);
     CANVAS->setTextDatum(bottom_center);
     CANVAS->drawString("TORCHE — G0 pour le menu", scrW() / 2, scrH() - 5);

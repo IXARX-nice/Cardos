@@ -243,7 +243,7 @@ void SubMenu::draw() {
   } else {
     snprintf(hbuf, sizeof(hbuf), "%s", _title);
   }
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   char truncHdr[48];
   truncateText(hbuf, sw - 74, truncHdr, sizeof(truncHdr));
   CANVAS->setTextColor(t.text);
@@ -301,7 +301,7 @@ void SubMenu::draw() {
       CANVAS->fillRoundRect(lx + 2, py + 2, 2, rowH - 5, 1, t.primary);
     }
 
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     char ibuf[40];
     for (int i = 0; i < rows && (_scroll + i) < _itemCount; i++) {
       int idx = _scroll + i;
@@ -330,7 +330,7 @@ void SubMenu::draw() {
                     (_pane == 0) ? t.primary : t.outline);
     }
   } else {
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(middle_center);
     CANVAS->drawString("(vide)", lx + lw / 2, bodyY + bodyH / 2);
@@ -363,7 +363,7 @@ void SubMenu::draw() {
       CANVAS->fillRoundRect(rightX + 2, apy + 2, 2, arH - 5, 1, t.primary);
     }
 
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     char abuf[32];
     for (int i = 0; i < aRows && (_actScroll + i) < _actionCount; i++) {
       int idx = _actScroll + i;
@@ -392,7 +392,7 @@ void SubMenu::draw() {
     const SubMenuItem& it = _items[_sel];
     uint32_t acc = it.accent ? it.accent : t.primary;
     CANVAS->setClipRect(rightX + 1, bodyY + 1, rightW - 2, bodyH - 2);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
 
     char tmp[40];
     truncateText(it.label, rightW - 10, tmp, sizeof(tmp));
@@ -450,7 +450,7 @@ void SubMenu::draw() {
   // --- Footer compact avec badges de raccourci unifies ---
   int fy = sy + sh - footH;
   CANVAS->drawFastHLine(sx + 2, fy, sw - 4, t.outlineVariant);
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(middle_left);
   int fx = sx + 5;
   drawBadge(fx, fy + 1, "ENT", t.primaryContainer, t.onPrimaryContainer);

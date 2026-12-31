@@ -72,7 +72,7 @@ static int drawBatteryRight(int rightX, int y) {
 
   char pct[8];
   snprintf(pct, sizeof(pct), chg ? "%d+" : "%d%%", lvl);
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextColor(chg ? t.ok : t.text);
   CANVAS->setTextDatum(middle_right);
   CANVAS->drawString(pct, bx - 3, y + 5);
@@ -93,7 +93,7 @@ void drawStatusBar(const char* title) {
   CANVAS->fillRect(0, 0, 3, STATUS_H - 1, t.primary);
 
   // Heure a gauche (buffer pile, zero alloc)
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(middle_left);
   char clockBuf[8] = "--:--";
   struct tm tmv;
@@ -144,7 +144,7 @@ void drawStatusBar(const char* title) {
   if (maxTitleW > 18 && title) {
     char tbuf[32];
     truncateText(title, maxTitleW, tbuf, sizeof(tbuf));
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextDatum(middle_left);
     CANVAS->setTextColor(t.sub);
     CANVAS->drawString(tbuf, titleX, STATUS_H / 2);
@@ -185,7 +185,7 @@ void drawToast(float /*dt*/) {
   }
 
   const Theme& t = th();
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   char shown[56];
   truncateText(_toastBuf, scrW() - 36, shown, sizeof(shown));
   int tw = CANVAS->textWidth(shown);
@@ -225,7 +225,7 @@ void chip(int x, int y, int w, int h, const char* label, bool active) {
     CANVAS->fillRoundRect(x, y, w, h, r, t.surfaceContainer);
     CANVAS->drawRoundRect(x, y, w, h, r, t.outlineVariant);
   }
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   char buf[24];
   truncateText(label, w - 6, buf, sizeof(buf));
   CANVAS->setTextColor(active ? t.onPrimary : t.sub);
@@ -236,7 +236,7 @@ void chip(int x, int y, int w, int h, const char* label, bool active) {
 
 void drawBadge(int x, int y, const char* label, uint32_t bg, uint32_t fg) {
   if (!label || !CANVAS) return;
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   int tw = CANVAS->textWidth(label);
   int w = tw + 6;
   int h = 11;
@@ -284,7 +284,7 @@ void sliderRow(int x, int y, int w, float frac, const String& label, const Strin
 }
 void sliderRow(int x, int y, int w, float frac, const char* label, const char* value) {
   const Theme& t = th();
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextColor(t.text);
   CANVAS->setTextDatum(top_left);
   CANVAS->drawString(label, x, y);
@@ -345,7 +345,7 @@ static int drawMenuListImpl(int x, int y, int w, int itemH, int count,
                         mixColor(t.primary, selColor, 0.45f));
   CANVAS->fillRoundRect(x + 1, py + 3, 2, max(4, itemH - 6), 1, t.primary);
 
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   char buf[64];
   for (int i = 0; i < rows && (scroll + i) < count; i++) {
     int idx = scroll + i;
@@ -440,7 +440,7 @@ void TextPrompt::draw() {
   CANVAS->fillRect(x + 12, y, 28, 2, t.primary);
 
   char tbuf[40];
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   truncateText(title.c_str(), w - 20, tbuf, sizeof(tbuf));
   CANVAS->setTextColor(t.primary);
   CANVAS->setTextDatum(top_left);
@@ -462,7 +462,7 @@ void TextPrompt::draw() {
     shown[len] = '\0';
   }
   const char* disp = shown;
-  CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+  CANVAS->setFont(&fonts::FreeSans9pt7b);
   while (*disp && CANVAS->textWidth(disp) > fw - 16) disp++;
   CANVAS->setTextColor(t.text);
   CANVAS->setTextDatum(middle_left);
@@ -472,7 +472,7 @@ void TextPrompt::draw() {
     CANVAS->fillRect(fx + 7 + cw, fy + 5, 2, fh - 10, t.primary);
   }
 
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(top_left);
   drawBadge(x + 10, y + h - 16, "ENT", t.primaryContainer, t.onPrimaryContainer);

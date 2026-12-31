@@ -31,10 +31,10 @@ struct SubMenuItem {
   const char* desc;      // description contextuelle (tronquee proprement)
   const char* shortcut;  // badge compact (ex. "ENT", "m", "f", nullptr)
   const char* value;     // valeur a droite ou dans le panneau droit (optionnel)
-  int8_t kind = 0;       // 0=action, 1=toggle, 2=slider, 3=submenu/info
-  bool flag = false;     // etat toggle si kind == 1
-  float frac = 0.f;      // progression 0..1 si kind == 2
-  uint32_t accent = 0;   // 0 = primary du theme
+  int8_t kind;           // 0=action, 1=toggle, 2=slider, 3=submenu/info
+  bool flag;             // etat toggle si kind == 1
+  float frac;            // progression 0..1 si kind == 2
+  uint32_t accent;       // 0 = primary du theme
 };
 
 enum class SubMenuEvent : uint8_t {

@@ -154,7 +154,7 @@ void QuickMenu::draw() {
 
   // Header telemetrie compact
   int hdrY = y + 8;
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(top_left);
   CANVAS->setTextColor(t.primary);
   CANVAS->drawString("CTRL G0", x + 10, hdrY);
@@ -197,7 +197,7 @@ void QuickMenu::draw() {
     if (i >= NITEMS) break;
     int yy = listY + r * itemH;
     bool sel = (i == _sel);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(sel ? t.onPrimaryContainer : t.text);
     CANVAS->setTextDatum(middle_left);
     CANVAS->drawString(ITEMS[i], x + 13, yy + (itemH - 2) / 2);
@@ -229,7 +229,7 @@ void QuickMenu::draw() {
   int fy = y + h - 14;
   CANVAS->drawFastHLine(x + 4, fy - 1, w - 8, t.outlineVariant);
   drawBadge(x + 8, fy + 1, "ENT", t.primaryContainer, t.onPrimaryContainer);
-  CANVAS->setTextFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextColor(t.sub);
   CANVAS->drawString("Action", x + 34, fy + 1);
   drawBadge(x + 76, fy + 1, "< >", t.surfaceContainerHighest, t.sub);
