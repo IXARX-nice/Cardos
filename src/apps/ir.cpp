@@ -17,14 +17,20 @@ public:
 
   void onEnter() override {
     if (!_ir) { _ir = new IRsend(PIN_IR); _ir->begin(); }
+    _sel = 0; _scroll = 0;
     reload();
   }
+  void onExit() override {
+    if (_ir) { delete _ir; _ir = nullptr; }
+    _files.clear();
+  }
   void onUpdate(const InputState& in) override {
-    if (in.pTab) {
+    if (in.pTab || in.pShiftTab) {
       if (_mode != Mode::Blasting) {
         _mode = (_mode == Mode::Brands) ? Mode::Files : Mode::Brands;
+        _sel = 0; _scroll = 0;
         if (_mode == Mode::Files) reload();
-        AudioFX::click();
+        AudioFX::tabSwitch();
       }
     }
     if (_mode == Mode::Brands) updateBrands(in);
@@ -58,14 +64,21 @@ private:
   }
 
   void updateBrands(const InputState& in) {
-    int n = 8;
-    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; AudioFX::click(); }
+    int n = 9; // 8 marques + 1 ligne TV-B-Gone selectionnable
+    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::navTick(); }
+    if (in.pUp && _sel > 0) { _sel--; AudioFX::navTick(); }
     if (in.pEnter) {
-      const BrandCode& b = BRANDS[_sel];
-      sendCode(b.code, b.bits, b.proto);
-      toast("Envoye: " + String(b.name));
-      AudioFX::ok();
+      if (_sel == 8) {
+        _mode = Mode::Blasting;
+        _blastIdx = 0;
+        _blastNext = millis();
+        toast("TV-B-Gone en cours...");
+      } else {
+        const BrandCode& b = BRANDS[_sel];
+        sendCode(b.code, b.bits, b.proto);
+        toast("Envoye: " + String(b.name));
+        AudioFX::ok();
+      }
     }
     if (in.pressed('g')) { // TV-B-Gone
       _mode = Mode::Blasting;
@@ -157,8 +170,8 @@ private:
   }
 
   void drawTabs() {
-    chip(6, CONTENT_Y + 1, 90, 15, "Marques", _mode == Mode::Brands);
-    chip(102, CONTENT_Y + 1, 110, 15, "Fichiers .ir", _mode == Mode::Files);
+    static const char* TABS[2] = {"Marques", "Fichiers .ir"};
+    drawTabBar(TABS, 2, _mode == Mode::Files ? 1 : 0);
   }
 
   void draw() {
@@ -172,13 +185,13 @@ private:
       std::vector<String> labels;
       for (auto& b : BRANDS) labels.push_back(b.name);
       labels.push_back("[TV-B-Gone] extinction universelle (g)");
-      _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.accentSoft);
+      _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
       CANVAS->drawString("TX seul (GPIO44) — aucun apprentissage possible", 6, scrH() - 11);
     } else if (_mode == Mode::Files) {
       std::vector<String> labels;
       for (auto& f : _files) labels.push_back(f.name);
       if (labels.empty()) labels.push_back("(aucun .ir dans " DIR_IR ")");
-      _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.accentSoft);
+      _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
       CANVAS->drawString("Copiez vos .ir Flipper Zero dans " DIR_IR, 6, scrH() - 11);
     } else {
       CANVAS->setTextFont(&fonts::FreeSans9pt7b);

@@ -33,17 +33,24 @@ class NetToolsApp : public AppBase {
 public:
   const char* title() const override { return "NetTools"; }
   bool wantsEsc() const override { return !_prompt.active; }
+  bool wantsTextInput() const override { return _prompt.active; }
 
   void onUpdate(const InputState& in) override {
     if (_prompt.active) {
-      if (_prompt.update(in) && !_prompt.cancelled) {
-        _target = _prompt.value;
-        _target.trim();
+      bool done = _prompt.update(in);
+      draw();
+      if (done) {
+        if (!_prompt.cancelled) {
+          _target = _prompt.value;
+          _target.trim();
+        }
+      } else {
+        _prompt.draw();
       }
-      _prompt.draw();
       return;
     }
-    if (in.pTab) { _tab = (_tab + 1) % 4; AudioFX::click(); }
+    if (in.pTab) { _tab = (_tab + 1) % 4; AudioFX::tabSwitch(); }
+    else if (in.pShiftTab) { _tab = (_tab + 3) % 4; AudioFX::tabSwitch(); }
     switch (_tab) {
       case 1: updatePing(in); break;
       case 2: updatePorts(in); break;
@@ -147,9 +154,8 @@ private:
   }
 
   void drawTabs() {
-    const char* names[4] = {"Infos", "Ping", "Ports", "LAN"};
-    int w = 54;
-    for (int i = 0; i < 4; i++) chip(6 + i * (w + 3), CONTENT_Y + 1, w, 15, names[i], _tab == i);
+    static const char* names[4] = {"Infos", "Ping", "Ports", "LAN"};
+    drawTabBar(names, 4, _tab);
   }
 
   void drawLines(const std::vector<String>& lines) {

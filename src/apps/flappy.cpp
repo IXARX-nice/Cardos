@@ -13,6 +13,8 @@ public:
     uint32_t now = millis();
     uint32_t dt = now - _lastMs;
     _lastMs = now;
+    if (dt < 1) dt = 1;
+    if (dt > 50) dt = 50;
     if (_state == 0) { // pret
       if (in.pEnter || in.pSpace || in.pUp) { _state = 1; flap(); }
       draw();

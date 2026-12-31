@@ -61,7 +61,8 @@ private:
         if (!e.isDir && (STO.hasExt(e.name, ".txt") || STO.hasExt(e.name, ".md")))
           _books.push_back(e);
     }
-    if (_sel >= (int)_books.size()) _sel = 0;
+    if (_books.empty() || _sel >= (int)_books.size()) _sel = 0;
+    if (_sel < 0) _sel = 0;
     _scroll = 0;
   }
 
@@ -182,7 +183,7 @@ private:
     std::vector<String> labels;
     for (auto& e : _books) labels.push_back(e.name + "  " + STO.fmtSize(e.size));
     if (labels.empty()) labels.push_back("(aucun livre — dossier /ebooks)");
-    _scroll = drawMenuList(4, CONTENT_Y + 4, scrW() - 8, 13, labels, _sel, _scroll, th().accentSoft);
+    _scroll = drawMenuList(4, CONTENT_Y + 4, scrW() - 8, 13, labels, _sel, _scroll, th().primaryContainer, 14);
     CANVAS->setTextFont(&fonts::Font2);
     CANVAS->setTextColor(th().sub);
     CANVAS->setTextDatum(bottom_left);

@@ -10,7 +10,8 @@
 class GpioApp : public AppBase {
 public:
   const char* title() const override { return "GPIO/I2C"; }
-  bool wantsEsc() const override { return _tab != 3; } // en UART, Esc revient aux onglets
+  bool wantsEsc() const override { return _tab != 3; }
+  bool wantsTextInput() const override { return _tab == 3; }
 
   void onEnter() override {
     // Ex_I2C est initialise par M5.begin() (Port Grove : SDA=GPIO2, SCL=GPIO1)
@@ -19,11 +20,13 @@ public:
   }
   void onExit() override {
     analogWrite(PIN_GROVE_SDA, 0);
+    _uart.end();
   }
 
   void onUpdate(const InputState& in) override {
-    if (in.pEsc && _tab == 3) { _tab = 0; _uartTabFocus = false; return; }
-    if (in.pTab) { _tab = (_tab + 1) % 4; AudioFX::click(); }
+    if (in.pEsc && _tab == 3) { _tab = 0; _uartTabFocus = false; resetInputEdges(); AudioFX::back(); return; }
+    if (in.pTab) { _tab = (_tab + 1) % 4; AudioFX::tabSwitch(); }
+    else if (in.pShiftTab) { _tab = (_tab + 3) % 4; AudioFX::tabSwitch(); }
     switch (_tab) {
       case 0: if (in.pEnter) doI2cScan(); break;
       case 1: sampleAnalog(); break;
@@ -88,9 +91,8 @@ private:
   }
 
   void drawTabs() {
-    const char* names[4] = {"Scan I2C", "Scope", "PWM", "UART"};
-    int w = 56;
-    for (int i = 0; i < 4; i++) chip(6 + i * (w + 3), CONTENT_Y + 1, w, 15, names[i], _tab == i);
+    static const char* names[4] = {"I2C", "Scope", "PWM", "UART"};
+    drawTabBar(names, 4, _tab);
   }
 
   void draw() {
@@ -137,7 +139,7 @@ private:
         int v2 = _hist[(_histIdx - 79 + i + 160) % 80];
         int y1 = gy + gh - 3 - (v1 * (gh - 6) / 4095);
         int y2 = gy + gh - 3 - (v2 * (gh - 6) / 4095);
-        CANVAS->drawLine(10 + i * 3, y1, 10 + (i + 1) * 3, y2, t.accent);
+        CANVAS->drawLine(12 + (i * (scrW() - 24)) / 79, y1, 12 + ((i + 1) * (scrW() - 24)) / 79, y2, t.primary);
       }
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("0-3.3 V sur G1", 8, scrH() - 11);

@@ -3,33 +3,72 @@
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/system.h"
+#include "ui/submenu.h"
 #include <SD.h>
 #include <vector>
+#include <stdio.h>
 
 class FilesApp : public AppBase {
 public:
   const char* title() const override { return "Fichiers"; }
-  bool wantsEsc() const override { return _mode == Mode::Browse && !_prompt.active; }
+  bool wantsEsc() const override {
+    return _mode == Mode::Browse && !_prompt.active && !_ctxMenu.active();
+  }
+  bool wantsTextInput() const override { return _prompt.active; }
 
   void onEnter() override {
     _fs = STO.defaultFs();
     _path = "/";
+    _sel = 0;
+    _scroll = 0;
+    _mode = Mode::Browse;
+    _confirmDelete = false;
+    _ctxMenu.configure("Fichiers", "Actions", _ctxItems, 0, _ctxActions, CTX_ACT_COUNT);
     reload();
   }
-  void onExit() override { stopAudio(); }
+
+  void onExit() override {
+    stopAudio();
+    _text = "";
+    _propsText = "";
+    _entries.clear();
+  }
 
   void onUpdate(const InputState& in) override {
     if (_prompt.active) {
-      if (_prompt.update(in) && !_prompt.cancelled) applyPrompt();
-      _prompt.draw();
+      bool done = _prompt.update(in);
+      draw(); // dessine la vue dessous avant le prompt !
+      if (done) {
+        if (!_prompt.cancelled) applyPrompt();
+      } else {
+        _prompt.draw();
+      }
       return;
     }
+
+    if (_ctxMenu.isOpen()) {
+      SubMenuResult r = _ctxMenu.update(in);
+      draw();
+      _ctxMenu.draw();
+      if (r.event == SubMenuEvent::ActionActivated || r.event == SubMenuEvent::ItemActivated) {
+        int act = (r.event == SubMenuEvent::ActionActivated) ? r.actionIdx : r.itemIdx;
+        _ctxMenu.close();
+        runContextAction(act);
+      }
+      return;
+    }
+
     switch (_mode) {
       case Mode::Browse: updateBrowse(in); break;
       case Mode::Text: updateText(in); break;
       case Mode::Image: updateImage(in); break;
       case Mode::Wav: updateWav(in); break;
-      case Mode::Props: if (in.pEsc || in.pEnter) _mode = Mode::Browse; break;
+      case Mode::Props:
+        if (in.pEsc || in.pEnter) {
+          _mode = Mode::Browse;
+          AudioFX::back();
+        }
+        break;
     }
     draw();
   }
@@ -44,11 +83,9 @@ private:
   int _sel = 0, _scroll = 0;
   TextPrompt _prompt;
   PromptKind _promptKind = PromptKind::None;
-  // presse-papiers
   String _clipPath, _clipName;
   bool _clipCut = false;
   bool _confirmDelete = false;
-  // visionneuses
   String _text, _viewPath;
   int _textTop = 0;
   uint8_t* _wavBuf = nullptr;
@@ -56,16 +93,93 @@ private:
   bool _wavPlaying = false;
   String _propsText;
 
+  // Sous-menu contextuel split-pane reutilisable (touche m / Opt)
+  SubMenu _ctxMenu;
+  static constexpr int CTX_ACT_COUNT = 9;
+  SubMenuItem _ctxItems[1] = {{"Selection", "", nullptr, nullptr, 3, false, 0.f, 0}};
+  static const SubMenuItem _ctxActions[CTX_ACT_COUNT];
+  char _ctxTitleBuf[40] = "Actions";
+
+  void openContextMenu() {
+    if (_entries.empty()) {
+      _ctxItems[0] = {"(dossier vide)", "Utilisez Nouv. fichier", nullptr, STO.fsName(_fs), 3, false, 0.f, 0};
+      snprintf(_ctxTitleBuf, sizeof(_ctxTitleBuf), "Dossier");
+    } else {
+      const FSEntry& e = _entries[_sel];
+      strncpy(_ctxTitleBuf, e.name.c_str(), sizeof(_ctxTitleBuf) - 1);
+      _ctxTitleBuf[sizeof(_ctxTitleBuf) - 1] = '\0';
+      _ctxItems[0] = {e.isDir ? "Dossier" : "Fichier",
+                      _clipPath.length() ? "Presse-papiers pret" : "Choisir une action",
+                      "m", STO.fsName(_fs), 3, false, 0.f, 0};
+    }
+    _ctxMenu.configure("Fichiers", _ctxTitleBuf, _ctxItems, 1, _ctxActions, CTX_ACT_COUNT);
+    _ctxMenu.setSplitWidth(96);
+    _ctxMenu.open(0);
+    _ctxMenu.setPane(1); // focus immediat sur le volet d'actions
+  }
+
+  void runContextAction(int act) {
+    int n = (int)_entries.size();
+    switch (act) {
+      case 0: if (n > 0) openSelected(); break;
+      case 1: _promptKind = PromptKind::NewFile; _prompt.open("Nouveau fichier (.txt)", ""); break;
+      case 2: _promptKind = PromptKind::NewFolder; _prompt.open("Nouveau dossier", ""); break;
+      case 3: if (n > 0) { _promptKind = PromptKind::Rename; _prompt.open("Renommer", _entries[_sel].name); } break;
+      case 4:
+        if (n > 0) {
+          _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = false;
+          toast("Copie: " + _clipName);
+        }
+        break;
+      case 5:
+        if (n > 0) {
+          _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = true;
+          toast("Coupe: " + _clipName);
+        }
+        break;
+      case 6: pasteClipboard(); break;
+      case 7: if (n > 0) showProps(_entries[_sel], curPath()); break;
+      case 8:
+        if (n > 0) {
+          bool ok = STO.removePath(_fs, curPath());
+          toast(ok ? "Supprime" : "Echec (non vide ?)");
+          if (ok) AudioFX::ok(); else AudioFX::err();
+          reload();
+        }
+        break;
+      default: break;
+    }
+  }
+
+  void pasteClipboard() {
+    if (!_clipPath.length()) { toast("Presse-papiers vide"); AudioFX::err(); return; }
+    String dest = fullPath(_clipName);
+    bool ok = false;
+    File chk = _fs->open(_clipPath.c_str());
+    bool isDir = chk && chk.isDirectory();
+    if (chk) chk.close();
+    if (isDir) ok = _fs->mkdir(dest.c_str());
+    else ok = STO.copyFile(_fs, _clipPath, dest);
+    if (ok && _clipCut) { STO.removePath(_fs, _clipPath); _clipPath = ""; _clipName = ""; }
+    toast(ok ? "Colle" : "Echec collage");
+    if (ok) AudioFX::ok(); else AudioFX::err();
+    reload();
+  }
+
   void reload() {
     _entries = STO.list(_fs, _path);
-    if (_sel >= (int)_entries.size()) _sel = max(0, (int)_entries.size() - 1);
-    _scroll = 0; _confirmDelete = false;
+    if (_entries.empty()) _sel = 0;
+    else if (_sel >= (int)_entries.size()) _sel = (int)_entries.size() - 1;
+    if (_sel < 0) _sel = 0;
+    _scroll = 0;
+    _confirmDelete = false;
   }
+
   String fullPath(const String& name) {
     return (_path == "/") ? ("/" + name) : (_path + "/" + name);
   }
   String curPath() {
-    if (_entries.empty()) return "";
+    if (_entries.empty() || _sel < 0 || _sel >= (int)_entries.size()) return "";
     return fullPath(_entries[_sel].name);
   }
 
@@ -99,7 +213,7 @@ private:
       playWavFile(p);
       _mode = Mode::Wav;
     } else if (ext == ".mp3") {
-      toast("MP3: bientot (decodeur absent)");
+      toast("MP3 non supporte (WAV ok)");
       AudioFX::err();
     } else {
       showProps(e, p);
@@ -111,6 +225,7 @@ private:
     File f = _fs->open(p.c_str());
     if (!f) { toast("Fichier illisible"); return; }
     size_t n = f.size();
+    if (n > 180000) { f.close(); toast("WAV trop gros (RAM)"); AudioFX::err(); return; }
     _wavBuf = (uint8_t*)malloc(n);
     if (!_wavBuf) { f.close(); toast("RAM insuffisante"); return; }
     f.readBytes((char*)_wavBuf, n);
@@ -137,7 +252,6 @@ private:
              localtime_r(&mt, &tmv) ? asctime(&tmv) : "?", p.c_str());
     _propsText = buf;
     _mode = Mode::Props;
-    (void)tmv;
   }
 
   void applyPrompt() {
@@ -170,23 +284,30 @@ private:
 
   void updateBrowse(const InputState& in) {
     int n = (int)_entries.size();
-    if (in.pDown && _sel < n - 1) { _sel++; _confirmDelete = false; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; _confirmDelete = false; AudioFX::click(); }
+    if (in.pDown && _sel < n - 1) { _sel++; _confirmDelete = false; AudioFX::navTick(); }
+    if (in.pUp && _sel > 0) { _sel--; _confirmDelete = false; AudioFX::navTick(); }
     if (in.pEnter) openSelected();
+    if (in.pPaneSwitch) { openContextMenu(); return; }
     if (in.pBackspace) {
       if (_path != "/") {
         int s = _path.lastIndexOf('/');
         _path = (s <= 0) ? "/" : _path.substring(0, s);
-        _sel = 0; reload(); AudioFX::back();
+        _sel = 0;
+        reload();
+        AudioFX::back();
       }
     }
-    if (in.pTab) { // bascule SD <-> LittleFS
+    // Regle unifiee Tab / Shift+Tab : cycle la racine de stockage active (SD <-> LittleFS)
+    if (in.pTab || in.pShiftTab) {
       if (STO.sdOk && STO.lfsOk) {
         _fs = (_fs == (fs::FS*)&SD) ? STO.fsByIndex(1) : STO.fsByIndex(0);
         _path = "/"; _sel = 0; reload();
-        toast(String("Racine: ") + STO.fsName(_fs));
-        AudioFX::click();
+        toast(String("Stockage: ") + STO.fsName(_fs));
+        AudioFX::tabSwitch();
+      } else {
+        toast("Un seul stockage disponible");
       }
+      return;
     }
     if (in.pressed('n')) { _promptKind = PromptKind::NewFile; _prompt.open("Nouveau fichier (.txt)", ""); }
     else if (in.pressed('f') && in.ctrl) { _promptKind = PromptKind::NewFolder; _prompt.open("Nouveau dossier", ""); }
@@ -197,28 +318,18 @@ private:
     } else if (in.pressed('x') && n > 0) {
       _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = true;
       toast("Coupe: " + _clipName);
-    } else if (in.pressed('v') && _clipPath.length()) {
-      String dest = fullPath(_clipName);
-      bool ok = false;
-      File chk = _fs->open(_clipPath.c_str());
-      bool isDir = chk && chk.isDirectory();
-      if (chk) chk.close();
-      if (isDir) ok = _fs->mkdir(dest.c_str());
-      else ok = STO.copyFile(_fs, _clipPath, dest);
-      if (ok && _clipCut) STO.removePath(_fs, _clipPath);
-      toast(ok ? "Colle" : "Echec collage");
-      if (ok) AudioFX::ok(); else AudioFX::err();
-      reload();
+    } else if (in.pressed('v')) {
+      pasteClipboard();
     } else if (in.pressed('p') && n > 0) {
       showProps(_entries[_sel], curPath());
     } else if (in.pDel && n > 0) {
       if (!_confirmDelete) {
         _confirmDelete = true;
-        toast("Del confirme la suppression", 2500);
+        toast("Del confirme la suppression", 2200);
         AudioFX::err();
       } else {
         bool ok = STO.removePath(_fs, curPath());
-        toast(ok ? "Supprime" : "Echec (dossier non vide ?)");
+        toast(ok ? "Supprime" : "Echec (non vide ?)");
         if (ok) AudioFX::ok();
         reload();
       }
@@ -226,36 +337,46 @@ private:
   }
 
   void updateText(const InputState& in) {
-    int lines = 1, total = (int)_text.length();
-    for (int i = 0; i < total; i++) if (_text[i] == '\n') lines++;
-    int perPage = 9;
+    int lines = 1;
+    for (size_t i = 0; i < _text.length(); i++) if (_text[i] == '\n') lines++;
+    constexpr int perPage = 8;
     if (in.pDown && _textTop < lines - 1) _textTop++;
     if (in.pUp && _textTop > 0) _textTop--;
     if (in.pRight) _textTop = min(lines - 1, _textTop + perPage);
     if (in.pLeft) _textTop = max(0, _textTop - perPage);
-    if (in.pEsc || in.pBackspace) _mode = Mode::Browse;
-    (void)perPage;
+    if (in.pEsc || in.pBackspace) {
+      _text = "";
+      _mode = Mode::Browse;
+      AudioFX::back();
+    }
   }
   void updateImage(const InputState& in) {
-    if (in.pEsc || in.pBackspace) _mode = Mode::Browse;
+    if (in.pEsc || in.pBackspace) { _mode = Mode::Browse; AudioFX::back(); }
   }
   void updateWav(const InputState& in) {
     if (in.pEnter) { stopAudio(); toast("Lecture arretee"); }
-    if (in.pEsc || in.pBackspace) { stopAudio(); _mode = Mode::Browse; }
-    if (_wavPlaying && !M5Cardputer.Speaker.isPlaying(5)) {
-      // isPlaying(channel) peut retomber a 0 en fin de piste
-      // (on conserve le buffer jusqu'a la sortie de la visionneuse)
-    }
+    if (in.pEsc || in.pBackspace) { stopAudio(); _mode = Mode::Browse; AudioFX::back(); }
+    if (_wavPlaying && !M5Cardputer.Speaker.isPlaying(5)) stopAudio();
   }
 
   void drawHeaderPath() {
     const Theme& t = th();
+    CANVAS->fillRect(0, CONTENT_Y, scrW(), 14, t.surfaceContainerLow);
+    CANVAS->drawFastHLine(0, CONTENT_Y + 13, scrW(), t.outlineVariant);
+    drawBadge(5, CONTENT_Y + 1, STO.fsName(_fs), t.primaryContainer, t.onPrimaryContainer);
     CANVAS->setTextFont(&fonts::Font2);
+    char pbuf[40];
+    truncateText(_path.c_str(), scrW() - 78, pbuf, sizeof(pbuf));
     CANVAS->setTextColor(t.sub);
-    CANVAS->setTextDatum(top_left);
-    String h = String(STO.fsName(_fs)) + ": " + _path;
-    if (h.length() > 30) h = "..." + h.substring(h.length() - 27);
-    CANVAS->drawString(h, 6, CONTENT_Y + 1);
+    CANVAS->setTextDatum(middle_left);
+    CANVAS->drawString(pbuf, 34, CONTENT_Y + 7);
+
+    char cnt[16];
+    if (_entries.empty()) snprintf(cnt, sizeof(cnt), "0/0");
+    else snprintf(cnt, sizeof(cnt), "%d/%d", _sel + 1, (int)_entries.size());
+    CANVAS->setTextColor(_confirmDelete ? t.danger : t.primary);
+    CANVAS->setTextDatum(middle_right);
+    CANVAS->drawString(_confirmDelete ? "DEL?" : cnt, scrW() - 6, CONTENT_Y + 7);
     CANVAS->setTextDatum(top_left);
   }
 
@@ -275,12 +396,11 @@ private:
         CANVAS->setTextColor(t.danger);
         CANVAS->setTextDatum(middle_center);
         CANVAS->drawString("Image illisible", scrW() / 2, scrH() / 2);
-        CANVAS->setTextDatum(top_left);
       }
       CANVAS->setTextFont(&fonts::Font2);
-      CANVAS->setTextColor(t.accent);
+      CANVAS->setTextColor(t.primary);
       CANVAS->setTextDatum(bottom_center);
-      CANVAS->drawString(_viewPath + "  (Esc=retour)", scrW() / 2, scrH() - 3);
+      CANVAS->drawString("ESC = retour", scrW() / 2, scrH() - 3);
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -288,11 +408,10 @@ private:
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
-      // Lignes logiques avec retour a la ligne dur a 29 caracteres
       int lineNo = 0, y = CONTENT_Y + 3;
       String cur;
       auto flush = [&](const String& s) {
-        if (lineNo >= _textTop && y < scrH() - 12) {
+        if (lineNo >= _textTop && y < scrH() - 14) {
           CANVAS->drawString(s.length() ? s : " ", 6, y);
           y += 11;
         }
@@ -303,66 +422,79 @@ private:
         if (c == '\n') { flush(cur); cur = ""; }
         else if (c != '\r') {
           cur += c;
-          if ((int)cur.length() >= 29) { flush(cur); cur = ""; }
+          if ((int)cur.length() >= 30) { flush(cur); cur = ""; }
         }
-        if (y >= scrH() - 12 && lineNo > _textTop + 12) break;
+        if (y >= scrH() - 14 && lineNo > _textTop + 12) break;
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Esc=retour  Haut/Bas/Gauche/Droite=scroll", 6, scrH() - 10);
+      CANVAS->drawString("ESC:retour  WASD/;.,/:scroll", 6, scrH() - 11);
       return;
     }
     if (_mode == Mode::Wav) {
       CANVAS->setTextFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_wavPlaying ? "Lecture WAV (I2S)" : "Arrete", scrW() / 2, 55);
+      CANVAS->drawString(_wavPlaying ? "Lecture WAV (I2S)" : "Arrete", scrW() / 2, 54);
       CANVAS->setTextFont(&fonts::Font2);
+      char pbuf[40];
+      truncateText(_viewPath.c_str(), scrW() - 20, pbuf, sizeof(pbuf));
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(_viewPath, scrW() / 2, 75);
-      CANVAS->drawString("Entree=Stop  Esc=retour", scrW() / 2, 95);
+      CANVAS->drawString(pbuf, scrW() / 2, 74);
+      CANVAS->drawString("ENT:Stop  ESC:retour", scrW() / 2, 92);
       CANVAS->setTextDatum(top_left);
       return;
     }
     if (_mode == Mode::Props) {
+      cardOutlined(6, CONTENT_Y + 4, scrW() - 12, scrH() - CONTENT_Y - 20,
+                   t.surfaceContainer, t.outlineVariant, Shape::CARD);
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
-      int y = CONTENT_Y + 6;
+      int y = CONTENT_Y + 10;
       String s = _propsText;
-      while (s.length()) {
+      while (s.length() && y < scrH() - 22) {
         int nl = s.indexOf('\n');
         String line = (nl < 0) ? s : s.substring(0, nl);
-        CANVAS->drawString(line, 8, y);
+        char lbuf[40];
+        truncateText(line.c_str(), scrW() - 26, lbuf, sizeof(lbuf));
+        CANVAS->drawString(lbuf, 12, y);
         y += 12;
         s = (nl < 0) ? "" : s.substring(nl + 1);
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Esc/Entree=retour", 8, scrH() - 12);
+      CANVAS->drawString("ESC / ENT = retour", 8, scrH() - 11);
       return;
     }
-    // Browse
+
     drawHeaderPath();
     std::vector<String> names;
+    names.reserve(_entries.size() + 1);
     for (auto& e : _entries) {
-      String s = e.isDir ? ("[" + e.name + "]") : e.name;
-      if (!e.isDir) s += "  " + STO.fmtSize(e.size);
+      String s = e.isDir ? ("/" + e.name) : (e.name + "  " + STO.fmtSize(e.size));
       names.push_back(s);
     }
-    if (names.empty()) names.push_back("(vide)");
-    if (_confirmDelete) {
-      CANVAS->setTextFont(&fonts::Font2);
-      CANVAS->setTextColor(t.danger);
-      CANVAS->setTextDatum(top_right);
-      CANVAS->drawString("Del = confirmer", scrW() - 6, CONTENT_Y + 1);
-      CANVAS->setTextDatum(top_left);
-    }
-    _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.accentSoft);
+    if (names.empty()) names.push_back("(dossier vide — touche m)");
+    _scroll = drawMenuList(4, CONTENT_Y + 16, scrW() - 8, 13, names, _sel, _scroll,
+                           t.primaryContainer, 14);
+    CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
     CANVAS->setTextFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
-    CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Entree=Ouvrir n=Nouv Ctrl+F=Doss. Tab=SD/LFS", 6, scrH() - 2);
+    CANVAS->setTextDatum(middle_left);
+    CANVAS->drawString("m:Actions  TAB:SD/LFS  n:Nouv", 6, scrH() - 6);
     CANVAS->setTextDatum(top_left);
   }
+};
+
+const SubMenuItem FilesApp::_ctxActions[FilesApp::CTX_ACT_COUNT] = {
+  {"Ouvrir",       "Ouvrir dossier/fichier", "ENT", nullptr, 0, false, 0.f, 0},
+  {"Nouv. fichier","Creer un .txt",          "n",   nullptr, 0, false, 0.f, 0},
+  {"Nouv. dossier","Creer un dossier",       "^F",  nullptr, 0, false, 0.f, 0},
+  {"Renommer",     "Renommer la selection",  "r",   nullptr, 0, false, 0.f, 0},
+  {"Copier",       "Vers presse-papiers",    "c",   nullptr, 0, false, 0.f, 0},
+  {"Couper",       "Deplacer au collage",    "x",   nullptr, 0, false, 0.f, 0},
+  {"Coller",       "Coller ici",             "v",   nullptr, 0, false, 0.f, 0},
+  {"Proprietes",   "Details du fichier",     "p",   nullptr, 0, false, 0.f, 0},
+  {"Supprimer",    "Supprimer element",      "DEL", nullptr, 0, false, 0.f, 0xFF7B72},
 };
 
 AppBase* createFilesApp() { return new FilesApp(); }

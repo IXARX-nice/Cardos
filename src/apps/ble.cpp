@@ -9,13 +9,12 @@
 #include <BLEUtils.h>
 #include <vector>
 #include <math.h>
+#include <stdio.h>
 
-// Bluetooth : scanner BLE (distance estimee par RSSI), beacon iBeacon educatif,
-// et clavier HID sans fil (service HID 0x1812, rapport 8 octets) pour piloter un PC/tel.
 class BleApp : public AppBase {
 public:
   const char* title() const override { return "Bluetooth"; }
-  bool fullScreenHid() const { return _mode == 2 && _hidStarted; }
+  bool wantsTextInput() const override { return _mode == 2 && _hidStarted; }
 
   void onEnter() override {
     SYS.s.btOn = true;
@@ -24,11 +23,18 @@ public:
   void onExit() override {
     stopAdvertise();
     if (_hidStarted) {
-      stopAdvertise();
       BLEDevice::deinit(false);
-      SYS.s.btOn = false;
       _hidStarted = false;
+      _hidConnected = false;
+      _hid = nullptr;
+      _inputReport = nullptr;
+      SYS.s.btOn = false;
     }
+    if (_serverCb) {
+      delete _serverCb;
+      _serverCb = nullptr;
+    }
+    _devs.clear();
   }
 
   void onUpdate(const InputState& in) override {
@@ -36,7 +42,11 @@ public:
       _pendingScan = false;
       doScan();
     }
-    if (in.pTab) { _mode = (_mode + 1) % 3; AudioFX::click(); }
+    // Ne pas detourner Tab pendant l'utilisation active du clavier BLE HID !
+    if (!(_mode == 2 && _hidStarted)) {
+      if (in.pTab) { _mode = (_mode + 1) % 3; AudioFX::tabSwitch(); }
+      else if (in.pShiftTab) { _mode = (_mode + 2) % 3; AudioFX::tabSwitch(); }
+    }
     switch (_mode) {
       case 0: updateScan(in); break;
       case 1: updateBeacon(in); break;
@@ -53,7 +63,6 @@ private:
   std::vector<Dev> _devs;
   int _sel = 0, _scroll = 0;
   bool _advertising = false;
-  // HID
   bool _hidStarted = false;
   bool _hidConnected = false;
   BLEHIDDevice* _hid = nullptr;
@@ -69,7 +78,6 @@ private:
   ServerCb* _serverCb = nullptr;
 
   float distM(int rssi) {
-    // Modele log-distance, -59 dBm mesure a 1 m (valeur typique beacon)
     float d = powf(10.f, (-59.f - rssi) / 20.f);
     if (d < 0.1f) d = 0.1f;
     if (d > 999.f) d = 999.f;
@@ -91,7 +99,7 @@ private:
       dev.addr = String(d.getAddress().toString().c_str());
       _devs.push_back(dev);
     }
-    // Tri par RSSI decroissant
+    scan->clearResults();
     for (size_t i = 0; i < _devs.size(); i++)
       for (size_t j = i + 1; j < _devs.size(); j++)
         if (_devs[j].rssi > _devs[i].rssi) { Dev t = _devs[i]; _devs[i] = _devs[j]; _devs[j] = t; }
@@ -103,8 +111,8 @@ private:
 
   void updateScan(const InputState& in) {
     int n = (int)_devs.size();
-    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; AudioFX::click(); }
+    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::navTick(); }
+    if (in.pUp && _sel > 0) { _sel--; AudioFX::navTick(); }
     if (in.pEnter) _pendingScan = true;
   }
 
@@ -119,16 +127,14 @@ private:
     BLEAdvertising* adv = BLEDevice::getAdvertising();
     _advRef = adv;
     adv->stop();
-    // iBeacon : 0x004C (Apple) + 0x0215 + UUID + major/minor + puissance mesuree
     std::string mfg;
     mfg.push_back((char)0x4C); mfg.push_back((char)0x00);
     mfg.push_back(0x02); mfg.push_back(0x15);
-    // UUID CardOS : 43 61 72 64 4F 53 2D 41 44 56 2D 42 45 41 43 4F ("CardOS-ADV-BEACO")
     const uint8_t uuid[16] = {0x43,0x61,0x72,0x64,0x4F,0x53,0x2D,0x41,0x44,0x56,0x2D,0x42,0x45,0x41,0x43,0x4F};
     for (int i = 0; i < 16; i++) mfg.push_back((char)uuid[i]);
-    mfg.push_back(0x00); mfg.push_back(0x01); // major
-    mfg.push_back(0x00); mfg.push_back(0x01); // minor
-    mfg.push_back((char)0xC5);                // -59 dBm a 1 m
+    mfg.push_back(0x00); mfg.push_back(0x01);
+    mfg.push_back(0x00); mfg.push_back(0x01);
+    mfg.push_back((char)0xC5);
     BLEAdvertisementData data;
     data.setName("CardOS-Bacon");
     data.setManufacturerData(mfg);
@@ -140,8 +146,8 @@ private:
 
   void updateBeacon(const InputState& in) {
     if (in.pEnter) {
-      if (_advertising) { stopAdvertise(); toast("Beacon arrete"); }
-      else { startBeacon(); toast("iBeacon CardOS-Bacon actif"); AudioFX::ok(); }
+      if (_advertising) { stopAdvertise(); toast("Beacon arrete"); AudioFX::back(); }
+      else { startBeacon(); toast("iBeacon actif"); AudioFX::ok(); }
     }
   }
 
@@ -149,6 +155,7 @@ private:
 
   void startHid() {
     BLEServer* server = BLEDevice::createServer();
+    if (_serverCb) { delete _serverCb; _serverCb = nullptr; }
     _serverCb = new ServerCb();
     _serverCb->app = this;
     server->setCallbacks(_serverCb);
@@ -161,7 +168,7 @@ private:
     _inputReport = _hid->inputReport(1);
     BLEAdvertising* adv = BLEDevice::getAdvertising();
     _advRef = adv;
-    adv->setAppearance(0x03C1); // HID_KEYBOARD
+    adv->setAppearance(0x03C1);
     adv->addServiceUUID(BLEUUID((uint16_t)0x1812));
     adv->setScanResponse(true);
     adv->start();
@@ -173,97 +180,90 @@ private:
 
   void updateHid(const InputState& in) {
     if (!_hidStarted) {
-      if (in.pEnter) { startHid(); toast("Clavier HID pret: appairez-le"); AudioFX::ok(); }
+      if (in.pEnter) { startHid(); toast("HID pret: appairez-le"); AudioFX::ok(); }
       return;
     }
     if (in.changed && _inputReport && _hidConnected) {
       uint8_t report[8] = {0, 0, 0, 0, 0, 0, 0, 0};
       report[0] = in.modifiers;
       for (int i = 0; i < in.hidCount && i < 6; i++) report[2 + i] = in.hid[i];
-      // Touches de navigation Fn+; , . / deja traduites dans ks.hid_keys
       _inputReport->setValue(report, 8);
       _inputReport->notify();
     }
     if (in.pDel) {
       stopAdvertise();
       BLEDevice::deinit(false);
-      delete _serverCb; _serverCb = nullptr;
-      _hid = nullptr; _inputReport = nullptr; _hidStarted = false;
-      BLEDevice::init("CardputerADV"); // pret pour le scan
+      if (_serverCb) { delete _serverCb; _serverCb = nullptr; }
+      _hid = nullptr; _inputReport = nullptr; _hidStarted = false; _hidConnected = false;
+      BLEDevice::init("CardputerADV");
       toast("HID arrete");
+      AudioFX::back();
     }
-  }
-
-  void drawTabs() {
-    const char* names[3] = {"Scan", "Beacon", "Clavier HID"};
-    int w = 72;
-    for (int i = 0; i < 3; i++) chip(6 + i * (w + 4), CONTENT_Y + 1, w, 15, names[i], _mode == i);
   }
 
   void draw() {
     const Theme& t = th();
-    drawTabs();
+    static const char* TABS[3] = {"Scan", "Beacon", "Clavier HID"};
+    drawTabBar(TABS, 3, _mode);
     int y0 = CONTENT_Y + 21;
     if (_mode == 0) {
       if (_pendingScan) {
-        CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+        drawScanSpinner(scrW() / 2, 66, 12, t.primary, t.surfaceContainerHighest, millis());
+        CANVAS->setTextFont(&fonts::Font2);
         CANVAS->setTextColor(t.text);
         CANVAS->setTextDatum(middle_center);
-        CANVAS->drawString("Scan BLE en cours (5 s)...", scrW() / 2, 70);
+        CANVAS->drawString("Scan BLE (5 s)...", scrW() / 2, 92);
         CANVAS->setTextDatum(top_left);
         return;
       }
       std::vector<String> labels;
+      labels.reserve(_devs.size() + 1);
       for (auto& d : _devs) {
         char buf[72];
         snprintf(buf, sizeof(buf), "%s %ddBm ~%.1fm", d.name.c_str(), d.rssi, distM(d.rssi));
         labels.push_back(buf);
       }
-      if (!_scannedOnce) labels.push_back("Entree = lancer le scan");
-      else if (labels.empty()) labels.push_back("(rien — Entree pour rescanner)");
-      _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.accentSoft);
+      if (!_scannedOnce) labels.push_back("ENT = lancer le scan");
+      else if (labels.empty()) labels.push_back("(rien — ENT pour rescanner)");
+      _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
+      CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
-      CANVAS->setTextDatum(bottom_left);
-      CANVAS->drawString("Distance estimee via RSSI (modele -59 dBm/1m)", 6, scrH() - 2);
+      CANVAS->setTextDatum(middle_left);
+      CANVAS->drawString("ENT:Scanner  TAB:Onglet", 6, scrH() - 6);
       CANVAS->setTextDatum(top_left);
     } else if (_mode == 1) {
+      if (_advertising) drawPulseDot(scrW() / 2, 54, 4, t.primary, millis());
       CANVAS->setTextFont(&fonts::FreeSans9pt7b);
-      CANVAS->setTextColor(t.text);
+      CANVAS->setTextColor(_advertising ? t.primary : t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_advertising ? "iBeacon EN COURS" : "Beacon arrete", scrW() / 2, 55);
+      CANVAS->drawString(_advertising ? "iBeacon ACTIF" : "Beacon arrete", scrW() / 2, 72);
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Nom: CardOS-Bacon (usage educatif)", scrW() / 2, 72);
-      CANVAS->drawString("Entree = demarrer / arreter", scrW() / 2, 90);
+      CANVAS->drawString("CardOS-Bacon  |  ENT = Start/Stop", scrW() / 2, 94);
       CANVAS->setTextDatum(top_left);
-      if (_advertising) {
-        float p = 0.5f + 0.5f * sinf(millis() / 300.f);
-        CANVAS->fillCircle(scrW() / 2, 45, 3 + (int)(p * 4), t.accent);
-      }
     } else {
       CANVAS->setTextFont(&fonts::FreeSans9pt7b);
-      CANVAS->setTextColor(t.text);
+      CANVAS->setTextColor(_hidConnected ? t.ok : t.text);
       CANVAS->setTextDatum(middle_center);
       if (!_hidStarted) {
-        CANVAS->drawString("Clavier Bluetooth HID", scrW() / 2, 50);
+        CANVAS->drawString("Clavier BLE HID", scrW() / 2, 58);
         CANVAS->setTextFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
-        CANVAS->drawString("Entree = activer le clavier", scrW() / 2, 68);
-        CANVAS->drawString("puis appairez 'Cardputer ADV KB'", scrW() / 2, 82);
+        CANVAS->drawString("ENT = activer  puis appairez", scrW() / 2, 78);
+        CANVAS->drawString("'Cardputer ADV KB'", scrW() / 2, 92);
       } else {
-        CANVAS->drawString(_hidConnected ? "HID connecte : tapez !" : "HID en attente d'appairage...", scrW() / 2, 55);
+        CANVAS->drawString(_hidConnected ? "HID connecte : tapez !" : "Attente appairage...", scrW() / 2, 62);
         CANVAS->setTextFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
-        CANVAS->drawString("Toutes les touches sont transmises", scrW() / 2, 72);
-        CANVAS->drawString("Del = arreter le clavier HID", scrW() / 2, 88);
+        CANVAS->drawString("Toutes touches transmises", scrW() / 2, 80);
+        CANVAS->drawString("Del = arreter HID", scrW() / 2, 95);
       }
       CANVAS->setTextDatum(top_left);
     }
   }
 };
 
-// Descripteur HID clavier standard (8 octets : modificateurs, reserve, 6 touches)
 const uint8_t BleApp::_reportMap[63] = {
   0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01,
   0x75, 0x01, 0x95, 0x08, 0x81, 0x02, 0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0x95, 0x05, 0x75, 0x01,

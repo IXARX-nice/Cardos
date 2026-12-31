@@ -16,12 +16,16 @@ public:
       draw();
       return;
     }
-    if (in.pLeft || in.held('a')) { tryMove(-1, 0); _moveCd = millis(); }
-    if (in.pRight || in.held('d')) { tryMove(1, 0); _moveCd = millis(); }
+    uint32_t now = millis();
+    if (in.pLeft) { tryMove(-1, 0); _moveCd = now + 90; }
+    else if (in.pRight) { tryMove(1, 0); _moveCd = now + 90; }
+    else if (now >= _moveCd) {
+      if (in.held('a')) { tryMove(-1, 0); _moveCd = now + 75; }
+      else if (in.held('d')) { tryMove(1, 0); _moveCd = now + 75; }
+    }
     if (in.pUp || in.pEnter) rotate();
     if (in.pSpace) hardDrop();
     bool soft = in.pDown || in.held('s');
-    uint32_t now = millis();
     uint32_t interval = soft ? 45 : (uint32_t)(700 - (_level - 1) * 55);
     if (_level > 12) interval = 60;
     if (now - _lastDrop >= interval) {

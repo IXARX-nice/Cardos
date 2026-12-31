@@ -12,6 +12,7 @@ public:
   const char* title() const override { return "CHIP-8"; }
   bool fullscreen() const override { return true; }
   bool wantsEsc() const override { return _mode == Mode::List; }
+  bool wantsTextInput() const override { return _mode == Mode::Game; }
 
   void onEnter() override { reload(); }
   void onExit() override { freeRom(); }
@@ -31,7 +32,7 @@ public:
       char c = MAP[i];
       _keys[i] = in.held(c);
     }
-    if (in.pEsc) { freeRom(); _mode = Mode::List; reload(); return; }
+    if (in.pEsc) { freeRom(); _mode = Mode::List; reload(); resetInputEdges(); AudioFX::back(); return; }
     uint32_t now = millis();
     // ~600 cycles/s
     for (int cyc = 0; cyc < 10; cyc++) step();
@@ -76,7 +77,8 @@ private:
     fs::FS* fs = STO.defaultFs();
     auto all = STO.list(fs, DIR_ROMS);
     for (auto& e : all) if (!e.isDir && STO.hasExt(e.name, ".ch8")) _roms.push_back(e);
-    if (_sel >= (int)_roms.size()) _sel = 0;
+    if (_roms.empty() || _sel >= (int)_roms.size()) _sel = 0;
+    _scroll = 0;
   }
   void freeRom() {
     if (_rom) { free(_rom); _rom = nullptr; _romSize = 0; }
@@ -204,7 +206,7 @@ private:
     std::vector<String> labels;
     for (auto& e : _roms) labels.push_back(e.name + "  " + STO.fmtSize(e.size));
     if (labels.empty()) labels.push_back("(aucune ROM — copiez des .ch8)");
-    _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, labels, _sel, _scroll, t.accentSoft);
+    _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
     CANVAS->drawString("Touches: 1234 QWER ASDF ZXCV", 6, scrH() - 2);

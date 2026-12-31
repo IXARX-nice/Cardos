@@ -8,6 +8,9 @@ namespace AudioFX {
 void init();
 bool silent();
 void click();
+void navTick();     // tick ultra-court (navigation menu)
+void paneSwitch();  // bascule de volet / sous-menu
+void tabSwitch();   // changement d'onglet / page
 void ok();
 void err();
 void back();

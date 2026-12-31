@@ -10,6 +10,7 @@
 class CalcApp : public AppBase {
 public:
   const char* title() const override { return "Calculatrice"; }
+  bool wantsTextInput() const override { return true; }
   void onUpdate(const InputState& in) override {
     if (_devMode) updateDev(in);
     else updateStd(in);
@@ -123,7 +124,7 @@ private:
   }
 
   void updateStd(const InputState& in) {
-    if (in.pTab) { _devMode = true; AudioFX::click(); return; }
+    if (in.pTab || in.pShiftTab) { _devMode = true; AudioFX::tabSwitch(); return; }
     if (in.pBackspace) { if (_expr.length()) _expr.remove(_expr.length() - 1); return; }
     if (in.pEnter) { evaluate(); return; }
     for (size_t i = 0; i < in.chars.length(); i++) {
@@ -162,7 +163,7 @@ private:
   }
 
   void updateDev(const InputState& in) {
-    if (in.pTab) { _devMode = false; AudioFX::click(); return; }
+    if (in.pTab || in.pShiftTab) { _devMode = false; AudioFX::tabSwitch(); return; }
     if (in.pBackspace) { if (_devInput.length()) _devInput.remove(_devInput.length() - 1); return; }
     if (in.pUp || in.pDown) {
       long long v = parseDev() + (in.pUp ? 1 : -1);

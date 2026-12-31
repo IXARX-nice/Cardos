@@ -61,30 +61,41 @@ Sans carte SD, tout retombe sur la mémoire interne (LittleFS) — bascule via *
 
 ## 🧭 Applications & raccourcis
 
+### Navigation unifiée (zéro Fn forcé)
+
+| Action | Touche directe (menus) | Compatibilité Fn / Matériel | Rôle exact |
+|---|---|---|---|
+| **Haut / Bas / Gauche / Droite** | `w` `s` `a` `d` **ou** `;` `.` `,` `/` | `Fn` + `;` `.` `,` `/` | Déplacement, ajustement valeur, navigation entre volets |
+| **Confirmer** | `Entrée` (ou `Espace` dans menus) | — | Valide l'élément ou l'action sélectionnée |
+| **Retour / Fermer** | `` ` `` (backtick seul) | `Esc` (`Fn` + `` ` ``) | Ferme le sous-menu/overlay ou revient à l'écran parent |
+| **Onglet / Page** | `Tab` / `Shift+Tab` | — | **Règle unique** : cycle l'onglet, la page (Launcher) ou la racine (SD/LFS). Ne rentre jamais en conflit avec les volets. |
+| **Volet / Sous-menu** | `m` | `Opt` (appui court) | **PANE_SWITCH** : ouvre le sous-menu contextuel ou bascule entre volet gauche (liste) et volet droit (actions) |
+| **Menu rapide G0** | — | Bouton physique **G0** | Ouvre/ferme le centre de contrôle global depuis n'importe quelle app |
+
+*(Dans les modes de saisie libre — Notes Édition, Calculatrice, Piano/Rythme, UART, CHIP-8 Jeu, Clavier BLE HID, `TextPrompt` — les lettres `w/a/s/d/;/,/./\`/m` restent normales et `Fn+flèches` / `Fn+\`` restent toujours disponibles.)*
+
 | App | Description | Touches clés |
 |---|---|---|
-| **Fichiers** | Navigation SD/LittleFS, copier/couper/coller, renommer, visionneuses texte/image/WAV | `n` nouveau · `Ctrl+F` dossier · `Del` supprimer · `Tab` SD/LFS |
+| **Fichiers** | Navigation SD/LittleFS, copier/couper/coller, renommer, visionneuses texte/image/WAV | `m` actions split-pane · `n` nouveau · `Ctrl+F` dossier · `Del` supprimer · `Tab` SD/LFS |
 | **Notes** | Éditeur plein écran, sauvegarde SD | `Ctrl+S` sauver · `Esc` sauver+retour |
-| **Calculatrice** | Scientifique (`sin cos tan ln log sqrt ^ % ()`) + mode programmeur DEC/HEX/BIN/ASCII | `Tab` changer de mode |
-| **Horloge** | Grand format, chrono, minuteur, Pomodoro 25/5, alarme | `a` alarme HHMM · `Tab` onglet |
-| **Wi-Fi** | Scan RSSI/canal/chiffrement, connexion, mots de passe persistés, NTP | `s` scanner · `d` déconnecter |
-| **NetTools** | Infos IP/MAC, ping TCP graphique, scan de ports, découverte LAN | `e` cible · `Entrée` lancer |
-| **Bluetooth** | Scanner BLE (distance RSSI), beacon iBeacon, **clavier HID sans fil** | `Entrée` activer le clavier HID |
-| **Sécurité** | Détecteur passif de deauth 802.11 + portail captif sur AP propre (défensif) | `Entrée` portail · `r` reset compteurs |
-| **InfraRouge** | Codes marques NEC/Sony, TV-B-Gone, fichiers `.ir` Flipper | `g` TV-B-Gone |
-| **Audio Studio** | Dictaphone WAV + vumètre, piano 4 ondes, rythme 120 BPM, lecteur WAV | Piano : `a w s e d f…` |
-| **GPIO/I2C** | Scan I2C Grove, scope analogique, PWM, terminal UART EXT | `Tab` onglet |
-| **Snake / Tetris / Flappy / 2048 / CHIP-8** | Arcade 60 FPS ; CHIP-8 charge vos `.ch8` | Flèches = **Fn+`;` `,` `.` `/`** |
+| **Calculatrice** | Scientifique (`sin cos tan ln log sqrt ^ % ()`) + mode programmeur DEC/HEX/BIN/ASCII | `Tab` / `Shift+Tab` changer de mode |
+| **Horloge** | Grand format + anneau secondes, chrono, minuteur, Pomodoro 25/5, alarme | `e` alarme HHMM · `Tab` onglet |
+| **Wi-Fi** | Scan RSSI/canal/chiffrement, connexion, mots de passe persistés, NTP | `r` scanner · `x` déconnecter · `m` actions |
+| **NetTools** | Infos IP/MAC, ping TCP graphique, scan de ports, découverte LAN | `e` cible · `Entrée` lancer · `Tab` onglet |
+| **Bluetooth** | Scanner BLE (distance RSSI), beacon iBeacon, **clavier HID sans fil** | `Entrée` activer · `Tab` onglet (désactivé en HID actif) |
+| **Sécurité** | Détecteur passif de deauth 802.11 + portail captif sur AP propre (défensif) | `Entrée` portail · `r` reset · `Tab` onglet |
+| **InfraRouge** | Codes marques NEC/Sony, TV-B-Gone (ligne sélectionnable), fichiers `.ir` Flipper | `g` TV-B-Gone · `Tab` Marques/.ir |
+| **Audio Studio** | Dictaphone WAV + vumètre, piano 4 ondes, rythme 120 BPM, lecteur WAV | Piano : `a w s e d f…` · `Tab` onglet |
+| **GPIO/I2C** | Scan I2C Grove, scope analogique, PWM, terminal UART EXT | `Tab` onglet · `Esc` quitte UART vers onglets |
+| **Snake / Tetris / Flappy / 2048 / CHIP-8** | Arcade 60 FPS ; CHIP-8 charge vos `.ch8` | `w/a/s/d` ou `; , . /` (ou `Fn+flèches`) |
 | **E-Book** | Lecteur paginé, page mémorisée, mode nuit | `f` police · `n` nuit |
-| **Paramètres** | 5 thèmes, radios, NTP, heure manuelle, infos système, formatage | `←/→` ajuster · `f` ×2 formater |
-
-Conventions générales : **Esc** = retour · **Tab** = onglet suivant · saisie de texte sur le clavier physique (prompt plein écran en surimpression).
+| **Paramètres** | Sous-menu split-pane, 5 thèmes Material You, radios, NTP, infos, formatage | `←/→` ajuster · `m` volet · `f` ×2 formater |
 
 ## 🗂️ Architecture
 
 ```
-include/core/   theme · system (NVS/batterie/NTP) · input · audio · storage · ui (sprite) · app
-include/ui/     launcher (grille paginée animée) · quickmenu (overlay G0)
+include/core/   anim (easing/spring zero-alloc) · theme (tokens Material You 3) · system · input (NavAction sans Fn) · audio · storage · ui (sprite) · app
+include/ui/     launcher (grille animée) · quickmenu (overlay G0) · submenu (split-pane/drawer réutilisable)
 include/apps/   fabriques des 18 applications
 src/apps/       une application par fichier, cycle de vie strict onEnter/onExit
 src/main.cpp    boot splash, boucle, G0 global, torche, verrou clavier, capture

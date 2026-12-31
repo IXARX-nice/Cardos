@@ -8,14 +8,18 @@ class ClockApp : public AppBase {
 public:
   const char* title() const override { return "Horloge"; }
   bool wantsEsc() const override { return !_prompt.active; }
+  bool wantsTextInput() const override { return _prompt.active; }
 
   void onUpdate(const InputState& in) override {
     if (_prompt.active) {
-      if (_prompt.update(in) && !_prompt.cancelled) applyAlarmInput();
-      _prompt.draw();
+      bool done = _prompt.update(in);
+      draw();
+      if (done) { if (!_prompt.cancelled) applyAlarmInput(); }
+      else _prompt.draw();
       return;
     }
-    if (in.pTab) { _mode = (_mode + 1) % 4; AudioFX::click(); }
+    if (in.pTab) { _mode = (_mode + 1) % 4; AudioFX::tabSwitch(); }
+    else if (in.pShiftTab) { _mode = (_mode + 3) % 4; AudioFX::tabSwitch(); }
     switch (_mode) {
       case 0: updateClock(in); break;
       case 1: updateChrono(in); break;
@@ -81,7 +85,7 @@ private:
   }
 
   void updateClock(const InputState& in) {
-    if (in.pressed('a')) _prompt.open("Alarme (HHMM)", "0730", false, 5);
+    if (in.pressed('e')) _prompt.open("Alarme (HHMM)", "0730", false, 5);
   }
   void updateChrono(const InputState& in) {
     if (in.pEnter) {
@@ -156,11 +160,8 @@ private:
   }
 
   void drawTabs() {
-    const Theme& t = th();
-    const char* names[4] = {"Horloge", "Chrono", "Minuteur", "Pomodoro"};
-    int w = 54;
-    for (int i = 0; i < 4; i++) chip(6 + i * (w + 3), scrH() - 20, w, 15, names[i], _mode == i);
-    (void)t;
+    static const char* names[4] = {"Horloge", "Chrono", "Minuteur", "Pomo"};
+    drawTabBar(names, 4, _mode, scrH() - 19);
   }
 
   void draw() {
@@ -179,14 +180,14 @@ private:
       }
       // Anneau de progression des secondes
       if (getLocalTime(&tmv, 0)) {
-        CANVAS->drawArc(scrW() / 2, CONTENT_Y + 42, 52, 56, t.accent, 180.f, 180.f + tmv.tm_sec * 6.f);
+        CANVAS->fillArc(scrW() / 2, CONTENT_Y + 42, 46, 50, -90.f, -90.f + tmv.tm_sec * 6.f, t.primary);
       }
       drawBigTime(big, sub);
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_alarmH >= 0 ? ("Alarme: " + String(_alarmH) + "h" + (_alarmM < 10 ? "0" : "") + String(_alarmM) + "  (a=modifier)")
-                                     : "Aucune alarme — touche a",
+      CANVAS->drawString(_alarmH >= 0 ? ("Alarme: " + String(_alarmH) + "h" + (_alarmM < 10 ? "0" : "") + String(_alarmM) + "  (e=modifier)")
+                                     : "Aucune alarme — touche e",
                          scrW() / 2, CONTENT_Y + 96);
       CANVAS->setTextDatum(top_left);
     } else if (_mode == 1) {

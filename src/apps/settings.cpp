@@ -3,81 +3,122 @@
 #include "core/audio.h"
 #include "core/system.h"
 #include "core/storage.h"
+#include "ui/submenu.h"
 #include <WiFi.h>
 #include <LittleFS.h>
 #include <esp_system.h>
 #include <time.h>
+#include <stdio.h>
 
-// Centre de configuration : theme Material You, luminosite/volume, radios,
-// horloge (NTP/manuelle), infos systeme, redemarrage, veille, formatage LFS.
+// Centre de configuration sur composant SubMenu split-pane reutilisable.
 class SettingsApp : public AppBase {
 public:
   const char* title() const override { return "Parametres"; }
   bool wantsEsc() const override { return _page == 0 && !_prompt.active; }
+  bool wantsTextInput() const override { return _prompt.active; }
+
+  void onEnter() override {
+    _page = 0;
+    _confirmFormat = false;
+    _menu.setEmbedded(true);
+    _menu.setSplitWidth(122);
+    syncItems();
+    _menu.configure("OS", "Reglages", _items, NITEMS);
+    _menu.setSel(0);
+  }
 
   void onUpdate(const InputState& in) override {
     if (_prompt.active) {
-      if (_prompt.update(in) && !_prompt.cancelled) applyTimeInput();
-      _prompt.draw();
+      bool done = _prompt.update(in);
+      draw();
+      if (done) {
+        if (!_prompt.cancelled) applyTimeInput();
+      } else {
+        _prompt.draw();
+      }
       return;
     }
+
     if (_page != 0) {
-      if (in.pEsc || in.pEnter) _page = 0;
+      if (in.pEsc || in.pEnter) {
+        _page = 0;
+        AudioFX::back();
+      }
       draw();
       return;
     }
-    updateList(in);
+
+    // Formatage LittleFS : garde-fou 'f' deux fois
+    if (in.pressed('f')) {
+      if (!_confirmFormat) {
+        _confirmFormat = true;
+        toast("f x2 = FORMAT LittleFS", 2200);
+        AudioFX::err();
+      } else {
+        LittleFS.end();
+        bool ok = LittleFS.begin(true);
+        toast(ok ? "LittleFS formate" : "Echec formatage");
+        AudioFX::notify();
+        _confirmFormat = false;
+        STO.lfsOk = ok;
+      }
+    }
+
+    syncItems();
+    SubMenuResult r = _menu.update(in);
+    if (r.event == SubMenuEvent::SelectionChanged) _confirmFormat = false;
+    else if (r.event == SubMenuEvent::AdjustedLeft) adjust(r.itemIdx, -1);
+    else if (r.event == SubMenuEvent::AdjustedRight) adjust(r.itemIdx, 1);
+    else if (r.event == SubMenuEvent::ItemActivated) {
+      if (r.itemIdx == 0 || r.itemIdx == 1 || r.itemIdx == 2) adjust(r.itemIdx, 1);
+      else activate(r.itemIdx);
+    }
+    syncItems();
     draw();
   }
 
 private:
-  int _sel = 0, _scroll = 0;
-  int _page = 0; // 0 liste 1 a propos 2 stockage
+  static constexpr int NITEMS = 12;
+  int _page = 0;
   bool _confirmFormat = false;
   TextPrompt _prompt;
+  SubMenu _menu;
+  SubMenuItem _items[NITEMS];
+  char _valBuf[NITEMS][24];
 
-  static constexpr int NITEMS = 12;
+  void syncItems() {
+    snprintf(_valBuf[0], 24, "%s", SYS.theme().name);
+    snprintf(_valBuf[1], 24, "%d%%", (int)(SYS.s.brightness * 100 / 255));
+    snprintf(_valBuf[2], 24, "%d%%", (int)(SYS.s.volume * 100 / 255));
+    snprintf(_valBuf[3], 24, "%s", SYS.s.silent ? "ON" : "OFF");
+    if (SYS.s.wifiOn && WiFi.status() == WL_CONNECTED) {
+      IPAddress ip = WiFi.localIP();
+      snprintf(_valBuf[4], 24, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+    } else {
+      snprintf(_valBuf[4], 24, SYS.s.wifiOn ? "Active" : "OFF");
+    }
+    snprintf(_valBuf[5], 24, "%s", SYS.s.btOn ? "ON" : "OFF");
+    snprintf(_valBuf[6], 24, "%s", SYS.s.kbdLock ? "ON" : "OFF");
+    String ts = SYS.timeStr();
+    snprintf(_valBuf[7], 24, "%s", SYS.clockValid() ? ts.c_str() : "Non sync");
+    snprintf(_valBuf[8], 24, "%s", ts.c_str());
+    snprintf(_valBuf[9], 24, "ESP32-S3");
+    snprintf(_valBuf[10], 24, "Reset");
+    snprintf(_valBuf[11], 24, "Veille");
 
-  String itemLabel(int i) {
-    switch (i) {
-      case 0: return "Theme";
-      case 1: return "Luminosite";
-      case 2: return "Volume";
-      case 3: return "Mode silencieux";
-      case 4: return "Wi-Fi";
-      case 5: return "Bluetooth";
-      case 6: return "Verrouillage clavier";
-      case 7: return "Synchroniser l'heure (NTP)";
-      case 8: return "Regler l'heure manuellement";
-      case 9: return "Informations systeme";
-      case 10: return "Redemarrer";
-      case 11: return "Mise en veille profonde";
-      default: return "";
-    }
-  }
-  String itemValue(int i) {
-    switch (i) {
-      case 0: return SYS.theme().name;
-      case 1: return String(SYS.s.brightness * 100 / 255) + "%";
-      case 2: return String(SYS.s.volume * 100 / 255) + "%";
-      case 3: return SYS.s.silent ? "ON" : "OFF";
-      case 4: return SYS.s.wifiOn ? (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "active") : "OFF";
-      case 5: return SYS.s.btOn ? "ON" : "OFF";
-      case 6: return SYS.s.kbdLock ? "ON" : "OFF";
-      case 7: return SYS.clockValid() ? SYS.timeStr() : "non synchronisee";
-      case 8: return SYS.timeStr();
-      default: return "";
-    }
-  }
-  bool isToggle(int i) { return i >= 3 && i <= 6; }
-  bool toggleState(int i) {
-    switch (i) {
-      case 3: return SYS.s.silent;
-      case 4: return SYS.s.wifiOn;
-      case 5: return SYS.s.btOn;
-      case 6: return SYS.s.kbdLock;
-      default: return false;
-    }
+    _items[0]  = {"Theme",       "5 palettes Material\nYou derivees", "< >", _valBuf[0], 2, false, (float)(SYS.s.theme + 1) / (float)THEME_COUNT, 0};
+    _items[1]  = {"Luminosite",  "Retro-eclairage ST7789",            "< >", _valBuf[1], 2, false, SYS.s.brightness / 255.f, 0};
+    _items[2]  = {"Volume",      "Codec audio ES8311",                "< >", _valBuf[2], 2, false, SYS.s.volume / 255.f, 0};
+    _items[3]  = {"Silencieux",  "Coupe les effets UI",               "ENT", _valBuf[3], 1, SYS.s.silent, 0.f, 0};
+    _items[4]  = {"Wi-Fi",       "Radio STA 2.4 GHz",                 "ENT", _valBuf[4], 1, SYS.s.wifiOn, 0.f, 0};
+    _items[5]  = {"Bluetooth",   "Flag BLE global",                   "ENT", _valBuf[5], 1, SYS.s.btOn, 0.f, 0};
+    _items[6]  = {"Verrou clav.","Bloque touches hors G0",            "ENT", _valBuf[6], 1, SYS.s.kbdLock, 0.f, 0};
+    _items[7]  = {"Sync NTP",    "Heure via Internet",                "ENT", _valBuf[7], 0, false, 0.f, 0};
+    _items[8]  = {"Heure man.",  "Reglage HHMM local",                "ENT", _valBuf[8], 0, false, 0.f, 0};
+    _items[9]  = {"A propos",    "SoC, Flash, Heap, SD",              "ENT", _valBuf[9], 3, false, 0.f, 0};
+    _items[10] = {"Redemarrer",  "Sauve NVS et reboot",               "ENT", _valBuf[10],0, false, 0.f, th().amber};
+    _items[11] = {"Veille prof.","Reveil bouton G0",                  "ENT", _valBuf[11],0, false, 0.f, th().danger};
+    _menu.setItems(_items, NITEMS);
   }
 
   void adjust(int i, int dir) {
@@ -88,6 +129,7 @@ private:
         if (v >= THEME_COUNT) v = 0;
         SYS.s.theme = (uint8_t)v;
         SYS.save();
+        toast(SYS.theme().name, 1000);
         break;
       }
       case 1: {
@@ -114,19 +156,19 @@ private:
     if (v.length() == 3) { h = v[0] - '0'; m = (v[1] - '0') * 10 + (v[2] - '0'); }
     else { h = (v[0] - '0') * 10 + (v[1] - '0'); m = (v[2] - '0') * 10 + (v[3] - '0'); }
     if (h < 0 || h > 23 || m < 0 || m > 59) { toast("Heure invalide"); AudioFX::err(); return; }
-    if (SYS.setClock(h, m)) { toast("Heure reglee: " + SYS.timeStr()); AudioFX::ok(); }
-    else { toast("Echec reglages"); AudioFX::err(); }
+    if (SYS.setClock(h, m)) { toast("Heure: " + SYS.timeStr()); AudioFX::ok(); }
+    else { toast("Echec reglage"); AudioFX::err(); }
   }
 
   void activate(int i) {
     switch (i) {
       case 3: SYS.setSilent(!SYS.s.silent); break;
-      case 4: SYS.setWifi(!SYS.s.wifiOn); toast(SYS.s.wifiOn ? "Wi-Fi active" : "Wi-Fi desactive"); break;
-      case 5: SYS.setBt(!SYS.s.btOn); toast(SYS.s.btOn ? "Bluetooth active" : "Bluetooth desactive"); break;
+      case 4: SYS.setWifi(!SYS.s.wifiOn); toast(SYS.s.wifiOn ? "Wi-Fi ON" : "Wi-Fi OFF"); break;
+      case 5: SYS.setBt(!SYS.s.btOn); toast(SYS.s.btOn ? "BT ON" : "BT OFF"); break;
       case 6: SYS.s.kbdLock = !SYS.s.kbdLock; SYS.save(); break;
       case 7: {
         if (!SYS.s.wifiOn) SYS.setWifi(true);
-        toast("Synchronisation NTP...");
+        toast("Sync NTP...");
         if (SYS.syncNtp()) { toast("Heure: " + SYS.timeStr()); AudioFX::ok(); }
         else { toast("NTP impossible (Wi-Fi ?)"); AudioFX::err(); }
         break;
@@ -139,106 +181,46 @@ private:
     }
   }
 
-  void updateList(const InputState& in) {
-    if (in.pDown && _sel < NITEMS - 1) { _sel++; _confirmFormat = false; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; _confirmFormat = false; AudioFX::click(); }
-    if (in.pLeft) { adjust(_sel, -1); AudioFX::click(); }
-    if (in.pRight) { adjust(_sel, 1); AudioFX::click(); }
-    if (in.pEnter) {
-      if (_sel == 1 || _sel == 2) adjust(_sel, 1);
-      else { activate(_sel); AudioFX::ok(); }
-    }
-    // Formatage LittleFS : touche 'f' deux fois (garde-fou)
-    if (in.pressed('f')) {
-      if (!_confirmFormat) { _confirmFormat = true; toast("f = confirmer FORMATAGE LittleFS"); }
-      else {
-        LittleFS.end();
-        bool ok = LittleFS.begin(true);
-        ok = ok && LittleFS.begin(false);
-        toast(ok ? "LittleFS formate" : "Echec formatage");
-        AudioFX::notify();
-        _confirmFormat = false;
-        STO.lfsOk = ok;
-      }
-    }
-  }
-
-  void drawList() {
-    const Theme& t = th();
-    int y0 = CONTENT_Y + 2;
-    int itemH = 13;
-    int rows = (scrH() - y0 - 12) / itemH;
-    if (_sel < _scroll) _scroll = _sel;
-    if (_sel >= _scroll + rows) _scroll = _sel - rows + 1;
-    CANVAS->setTextFont(&fonts::Font2);
-    for (int r = 0; r < rows; r++) {
-      int i = _scroll + r;
-      if (i >= NITEMS) break;
-      int y = y0 + r * itemH;
-      bool sel = i == _sel;
-      if (sel) CANVAS->fillRoundRect(4, y, scrW() - 8, itemH - 2, 7, t.accentSoft);
-      CANVAS->setTextColor(sel ? t.accent : t.text);
-      CANVAS->setTextDatum(top_left);
-      CANVAS->drawString(itemLabel(i), 9, y + 3);
-      CANVAS->setTextColor(t.sub);
-      CANVAS->setTextDatum(top_right);
-      if (isToggle(i)) {
-        CANVAS->drawString(itemValue(i), scrW() - 40, y + 3);
-        CANVAS->setTextDatum(top_left);
-        togglePill(scrW() - 34, y + 1, toggleState(i));
-      } else {
-        CANVAS->drawString(itemValue(i), scrW() - 9, y + 3);
-      }
-      CANVAS->setTextDatum(top_left);
-      if (i == 1 || i == 2) {
-        float fr = i == 1 ? SYS.s.brightness / 255.f : SYS.s.volume / 255.f;
-        progressBar(9, y + itemH - 3, 70, 3, fr, t.accent);
-      }
-    }
-    CANVAS->setTextColor(t.sub);
-    CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Gauche/Droite/Entree  f=Formater LFS (x2)", 6, scrH() - 2);
-    CANVAS->setTextDatum(top_left);
-  }
-
   void drawAbout() {
     const Theme& t = th();
+    cardOutlined(6, CONTENT_Y + 3, scrW() - 12, scrH() - CONTENT_Y - 17,
+                 t.surfaceContainer, t.outlineVariant, Shape::CARD);
     CANVAS->setTextFont(&fonts::Font2);
-    CANVAS->setTextColor(t.text);
-    CANVAS->setTextDatum(top_left);
     uint64_t flash = ESP.getFlashChipSize();
     uint64_t sdTot = STO.sdOk ? STO.totalBytes(STO.fsByIndex(0)) : 0;
     uint64_t sdFree = STO.sdOk ? STO.freeBytes(STO.fsByIndex(0)) : 0;
     struct Line { const char* k; String v; };
     Line lines[] = {
-      {"Version", CARDOS_NAME " " CARDOS_VERSION},
-      {"SoC", String(ESP.getChipModel()) + " @" + String((int)ESP.getCpuFreqMHz()) + " MHz"},
+      {"OS", CARDOS_NAME " " CARDOS_VERSION},
+      {"SoC", String(ESP.getChipModel()) + " @" + String((int)ESP.getCpuFreqMHz()) + "MHz"},
       {"Flash", STO.fmtSize(flash)},
-      {"PSRAM", STO.fmtSize(ESP.getPsramSize()) + " (ADV = 0)"},
-      {"Heap libre", STO.fmtSize(ESP.getFreeHeap())},
-      {"SD", STO.sdOk ? (STO.fmtSize(sdFree) + " / " + STO.fmtSize(sdTot)) : "absente"},
+      {"PSRAM", STO.fmtSize(ESP.getPsramSize()) + " (ADV=0)"},
+      {"Heap", STO.fmtSize(ESP.getFreeHeap())},
+      {"SD", STO.sdOk ? (STO.fmtSize(sdFree) + "/" + STO.fmtSize(sdTot)) : "absente"},
       {"LittleFS", STO.fmtSize(STO.freeBytes(STO.fsByIndex(1))) + " libre"},
-      {"Batterie", String(SYS.batteryLevel()) + " % — " + String(SYS.batteryVoltageMv()) + " mV"},
+      {"Batterie", String(SYS.batteryLevel()) + "% (" + String(SYS.batteryVoltageMv()) + "mV)"},
       {"Theme", SYS.theme().name},
-      {"Horloge", SYS.dateStr() + " " + SYS.timeStr()},
     };
-    int y = CONTENT_Y + 6;
+    int y = CONTENT_Y + 7;
     for (auto& l : lines) {
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(l.k, 10, y);
+      CANVAS->setTextDatum(top_left);
+      CANVAS->drawString(l.k, 12, y);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_right);
-      CANVAS->drawString(l.v, scrW() - 10, y);
-      CANVAS->setTextDatum(top_left);
-      y += 11;
+      char vbuf[36];
+      truncateText(l.v.c_str(), 145, vbuf, sizeof(vbuf));
+      CANVAS->drawString(vbuf, scrW() - 12, y);
+      y += 10;
     }
+    CANVAS->setTextDatum(top_left);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("Esc = retour", 10, scrH() - 11);
+    CANVAS->drawString("ESC / ENT = retour  f(x2)=Format LFS", 8, scrH() - 11);
   }
 
   void draw() {
     if (_page == 1) drawAbout();
-    else drawList();
+    else _menu.draw();
   }
 };
 

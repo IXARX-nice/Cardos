@@ -55,12 +55,18 @@ private:
     _lastMove = millis();
   }
   void placeFood() {
-    while (true) {
+    for (int tries = 0; tries < 256; tries++) {
       _food = {(int)random(COLS), (int)random(ROWS)};
       bool on = false;
-      for (auto& p : _snake) if (p.x == _food.x && p.y == _food.y) on = true;
-      if (!on) break;
+      for (auto& p : _snake) if (p.x == _food.x && p.y == _food.y) { on = true; break; }
+      if (!on) return;
     }
+    for (int y = 0; y < ROWS; y++)
+      for (int x = 0; x < COLS; x++) {
+        bool on = false;
+        for (auto& p : _snake) if (p.x == x && p.y == y) { on = true; break; }
+        if (!on) { _food = {x, y}; return; }
+      }
   }
   void burst(int gx, int gy, uint32_t col) {
     for (int i = 0; i < 14; i++) {

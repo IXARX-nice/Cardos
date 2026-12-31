@@ -9,6 +9,7 @@ class NotesApp : public AppBase {
 public:
   const char* title() const override { return "Notes"; }
   bool wantsEsc() const override { return _mode == Mode::List && !_prompt.active; }
+  bool wantsTextInput() const override { return _mode == Mode::Edit || _prompt.active; }
 
   void onEnter() override {
     _fs = STO.sdOk ? STO.fsByIndex(0) : STO.fsByIndex(1);
@@ -20,20 +21,25 @@ public:
 
   void onUpdate(const InputState& in) override {
     if (_prompt.active) {
-      if (_prompt.update(in) && !_prompt.cancelled) {
-        String v = _prompt.value;
-        v.trim();
-        if (v.length()) {
-          if (v.indexOf('.') < 0) v += ".txt";
-          _curFile = String(DIR_NOTES) + "/" + v;
-          _text = "";
-          _cursor = 0;
-          _mode = Mode::Edit;
-          save();
-          toast("Note creee");
+      bool done = _prompt.update(in);
+      if (_mode == Mode::List) drawList(); else drawEdit();
+      if (done) {
+        if (!_prompt.cancelled) {
+          String v = _prompt.value;
+          v.trim();
+          if (v.length()) {
+            if (v.indexOf('.') < 0) v += ".txt";
+            _curFile = String(DIR_NOTES) + "/" + v;
+            _text = "";
+            _cursor = 0;
+            _mode = Mode::Edit;
+            save();
+            toast("Note creee");
+          }
         }
+      } else {
+        _prompt.draw();
       }
-      _prompt.draw();
       return;
     }
     if (_mode == Mode::List) updateList(in);
@@ -84,8 +90,8 @@ private:
 
   void updateList(const InputState& in) {
     int n = (int)_notes.size();
-    if (in.pDown && _sel < n - 1) { _sel++; _confirmDel = false; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; _confirmDel = false; AudioFX::click(); }
+    if (in.pDown && _sel < n - 1) { _sel++; _confirmDel = false; AudioFX::navTick(); }
+    if (in.pUp && _sel > 0) { _sel--; _confirmDel = false; AudioFX::navTick(); }
     if (in.pEnter) openSelected();
     if (in.pressed('n')) _prompt.open("Nouvelle note (nom)", "");
     if (in.pDel && n > 0) {
@@ -179,7 +185,7 @@ private:
     std::vector<String> names;
     for (auto& e : _notes) names.push_back(e.name + "  " + STO.fmtSize(e.size));
     if (names.empty()) names.push_back("(aucune note — touche n)");
-    _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.accentSoft);
+    _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
     CANVAS->drawString("Entree=Editer n=Nouvelle Del=Supprimer", 6, scrH() - 2);

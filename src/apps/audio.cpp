@@ -11,6 +11,7 @@ class AudioApp : public AppBase {
 public:
   const char* title() const override { return "Audio Studio"; }
   bool wantsEsc() const override { return _tab != 0 || !_recording; }
+  bool wantsTextInput() const override { return _tab == 1 || _tab == 2; }
 
   void onEnter() override { reloadWavs(); }
   void onExit() override {
@@ -20,7 +21,10 @@ public:
   }
 
   void onUpdate(const InputState& in) override {
-    if (in.pTab && !_recording) { _tab = (_tab + 1) % 4; AudioFX::click(); }
+    if (!_recording) {
+      if (in.pTab) { _tab = (_tab + 1) % 4; AudioFX::tabSwitch(); }
+      else if (in.pShiftTab) { _tab = (_tab + 3) % 4; AudioFX::tabSwitch(); }
+    }
     switch (_tab) {
       case 0: updateRecord(in); break;
       case 1: updatePiano(in); break;
@@ -60,6 +64,8 @@ private:
     _wavs.clear();
     auto all = STO.list(STO.defaultFs(), DIR_MUSIC);
     for (auto& e : all) if (!e.isDir && STO.hasExt(e.name, ".wav")) _wavs.push_back(e);
+    if (_wavs.empty() || _sel >= (int)_wavs.size()) _sel = 0;
+    _scroll = 0;
   }
 
   // ---------- Enregistrement WAV 16 kHz mono 16 bits ----------
@@ -233,9 +239,8 @@ private:
   }
 
   void drawTabs() {
-    const char* names[4] = {"Dictaphone", "Piano", "Rythme", "Ecouter"};
-    int w = 56;
-    for (int i = 0; i < 4; i++) chip(6 + i * (w + 3), CONTENT_Y + 1, w, 15, names[i], _tab == i);
+    static const char* names[4] = {"Dicta.", "Piano", "Rythme", "Ecouter"};
+    drawTabBar(names, 4, _tab);
   }
 
   void draw() {
@@ -313,7 +318,7 @@ private:
       std::vector<String> labels;
       for (auto& w : _wavs) labels.push_back(w.name + "  " + STO.fmtSize(w.size));
       if (labels.empty()) labels.push_back("(aucun .wav dans " DIR_MUSIC ")");
-      _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.accentSoft);
+      _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
       CANVAS->setTextFont(&fonts::Font2);
       CANVAS->setTextColor(_playing ? t.ok : t.sub);
       CANVAS->setTextDatum(bottom_left);
