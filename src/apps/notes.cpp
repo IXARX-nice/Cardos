@@ -4,7 +4,7 @@
 #include "core/audio.h"
 #include <vector>
 
-// Pixel Notes : liste des .txt/.md + editeur plein ecran avec sauvegarde SD.
+// Pixel Notes : liste .txt/.md + editeur avec curseur exact mesure par textWidth().
 class NotesApp : public AppBase {
 public:
   const char* title() const override { return "Notes"; }
@@ -15,6 +15,7 @@ public:
     _fs = STO.sdOk ? STO.fsByIndex(0) : STO.fsByIndex(1);
     reload();
   }
+
   void onExit() override {
     if (_mode == Mode::Edit) save();
   }
@@ -32,6 +33,7 @@ public:
             _curFile = String(DIR_NOTES) + "/" + v;
             _text = "";
             _cursor = 0;
+            _topLine = 0;
             _mode = Mode::Edit;
             save();
             toast("Note creee");
@@ -57,10 +59,61 @@ private:
   TextPrompt _prompt;
   String _curFile;
   String _text;
-  int _cursor = 0;      // index dans _text
+  int _cursor = 0;
   int _topLine = 0;
   bool _confirmDel = false;
   uint32_t _lastSaveHint = 0;
+
+  // Decoupage visuel exact en lignes selon la largeur reelle en pixels (Font2)
+  struct VLine { int start; int len; };
+  std::vector<VLine> _vlines;
+
+  void buildWrappedLines(int maxW) {
+    _vlines.clear();
+    CANVAS->setFont(&fonts::Font2);
+    int len = (int)_text.length();
+    int lineStart = 0;
+    int i = 0;
+    while (i <= len) {
+      if (i == len || _text[i] == '\n') {
+        _vlines.push_back({lineStart, i - lineStart});
+        lineStart = i + 1;
+        i++;
+        continue;
+      }
+      String sub = _text.substring(lineStart, i + 1);
+      if (CANVAS->textWidth(sub) > maxW && i > lineStart) {
+        _vlines.push_back({lineStart, i - lineStart});
+        lineStart = i;
+        continue;
+      }
+      i++;
+    }
+    if (_vlines.empty()) _vlines.push_back({0, 0});
+  }
+
+  void cursorLineCol(int& outLine, int& outCol) const {
+    outLine = 0;
+    outCol = 0;
+    for (int l = 0; l < (int)_vlines.size(); l++) {
+      int st = _vlines[l].start;
+      int en = st + _vlines[l].len;
+      if (_cursor >= st && _cursor <= en) {
+        // Si on est exactement au debut de la ligne suivante wrappee, reste proprement
+        outLine = l;
+        outCol = _cursor - st;
+        if (_cursor == en && l + 1 < (int)_vlines.size() && _vlines[l + 1].start == en) {
+          outLine = l + 1;
+          outCol = 0;
+        }
+        return;
+      }
+    }
+    if (!_vlines.empty()) {
+      outLine = (int)_vlines.size() - 1;
+      outCol = _vlines.back().len;
+    }
+  }
 
   void reload() {
     _notes.clear();
@@ -94,36 +147,15 @@ private:
     if (in.pUp && _sel > 0) { _sel--; _confirmDel = false; AudioFX::navTick(); }
     if (in.pEnter) openSelected();
     if (in.pressed('n')) _prompt.open("Nouvelle note (nom)", "");
-    if (in.pDel && n > 0) {
-      if (!_confirmDel) { _confirmDel = true; toast("Del = confirmer suppression"); }
+    if ((in.pDel || in.pBackspace) && n > 0) {
+      if (!_confirmDel) { _confirmDel = true; toast("DEL x2 = confirmer"); }
       else {
         STO.removePath(_fs, String(DIR_NOTES) + "/" + _notes[_sel].name);
         toast("Note supprimee");
+        _confirmDel = false;
         reload();
       }
     }
-  }
-
-  // Conversion index <-> ligne/colonne (retour dur a 28 caracteres)
-  void cursorToLineCol(int& line, int& col) const {
-    line = 0; col = 0;
-    for (int i = 0; i < _cursor && i < (int)_text.length(); i++) {
-      if (_text[i] == '\n') { line++; col = 0; }
-      else {
-        col++;
-        if (col >= 28) { line++; col = 0; }
-      }
-    }
-  }
-  int lineColToIndex(int line, int col) const {
-    int l = 0, c = 0;
-    for (int i = 0; i <= (int)_text.length(); i++) {
-      if (l == line && c == col) return i;
-      if (i >= (int)_text.length()) break;
-      if (_text[i] == '\n') { l++; c = 0; }
-      else { c++; if (c >= 28) { l++; c = 0; } }
-    }
-    return (int)_text.length();
   }
 
   void updateEdit(const InputState& in) {
@@ -152,11 +184,14 @@ private:
     if (in.pLeft && _cursor > 0) _cursor--;
     if (in.pRight && _cursor < (int)_text.length()) _cursor++;
     if (in.pUp || in.pDown) {
+      buildWrappedLines(scrW() - 22);
       int line, col;
-      cursorToLineCol(line, col);
-      line += in.pDown ? 1 : -1;
-      if (line < 0) line = 0;
-      _cursor = lineColToIndex(line, col);
+      cursorLineCol(line, col);
+      int nl = line + (in.pDown ? 1 : -1);
+      if (nl < 0) nl = 0;
+      if (nl >= (int)_vlines.size()) nl = (int)_vlines.size() - 1;
+      int nc = min(col, _vlines[nl].len);
+      _cursor = _vlines[nl].start + nc;
     }
     if (in.pEnter) {
       _text = _text.substring(0, _cursor) + "\n" + _text.substring(_cursor);
@@ -169,81 +204,90 @@ private:
       _text = _text.substring(0, _cursor) + String(c) + _text.substring(_cursor);
       _cursor++;
     }
-    // Autosave paresseux (1.5 s apres la derniere frappe)
-    if (millis() - _lastSaveHint > 1500 && _text.length()) {
-      // persiste seulement si modifie : comparaison rapide par taille+contenu cher, on sauve au hint
-    }
   }
 
   void drawList() {
     const Theme& t = th();
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_left);
     CANVAS->drawString(String(DIR_NOTES) + "  (" + String(_notes.size()) + ")", 6, CONTENT_Y + 1);
-    CANVAS->setTextDatum(top_left);
     std::vector<String> names;
     for (auto& e : _notes) names.push_back(e.name + "  " + STO.fmtSize(e.size));
     if (names.empty()) names.push_back("(aucune note — touche n)");
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Entree=Editer n=Nouvelle Del=Supprimer", 6, scrH() - 2);
+    CANVAS->drawString("ENT:Editer  n:Nouv  DEL:Suppr", 6, scrH() - 2);
     CANVAS->setTextDatum(top_left);
   }
 
   void drawEdit() {
     const Theme& t = th();
-    // Barre de titre legere
-    CANVAS->fillRoundRect(4, CONTENT_Y, scrW() - 8, 70, 10, t.surface);
+    int boxX = 4, boxY = CONTENT_Y + 1, boxW = scrW() - 8, boxH = scrH() - CONTENT_Y - 15;
+    cardOutlined(boxX, boxY, boxW, boxH, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+
+    // En-tete editeur
     String fname = _curFile.substring(String(DIR_NOTES).length() + 1);
-    CANVAS->setTextFont(&fonts::Font2);
-    CANVAS->setTextColor(t.accent);
+    char fbuf[32];
+    CANVAS->setFont(&fonts::Font2);
+    truncateText(fname.c_str(), 120, fbuf, sizeof(fbuf));
+    CANVAS->setTextColor(t.primary);
     CANVAS->setTextDatum(top_left);
-    CANVAS->drawString(fname, 8, CONTENT_Y + 3);
-    CANVAS->setTextColor(t.sub);
-    bool savedRecently = (millis() - _lastSaveHint < 1500);
-    CANVAS->drawString(savedRecently ? "Enregistre" : "Ctrl+S pour sauver", scrW() - 92, CONTENT_Y + 3);
+    CANVAS->drawString(fbuf, boxX + 6, boxY + 2);
+    bool savedRecently = (millis() - _lastSaveHint < 1600);
+    CANVAS->setTextColor(savedRecently ? t.ok : t.sub);
+    CANVAS->setTextDatum(top_right);
+    CANVAS->drawString(savedRecently ? "Sauve !" : "Ctrl+S", boxX + boxW - 6, boxY + 2);
+    CANVAS->setTextDatum(top_left);
+    CANVAS->drawFastHLine(boxX + 4, boxY + 13, boxW - 8, t.outlineVariant);
 
-    int line, col;
-    cursorToLineCol(line, col);
-    const int perPage = 5;
-    if (line < _topLine) _topLine = line;
-    if (line >= _topLine + perPage) _topLine = line - perPage + 1;
+    // Lignes wrappees avec curseur mesure EXACTEMENT via textWidth()
+    int textX = boxX + 6;
+    int textW = boxW - 14;
+    buildWrappedLines(textW);
+    int curLine, curCol;
+    cursorLineCol(curLine, curCol);
 
-    CANVAS->setTextColor(t.text);
-    int y = CONTENT_Y + 15;
-    int curLine = 0;
-    String cur;
-    int idx = 0;
-    for (int i = 0; i <= (int)_text.length(); i++) {
-      char c = (i < (int)_text.length()) ? _text[i] : '\n';
-      bool endLine = (c == '\n');
-      if (!endLine) {
-        cur += c;
-        if ((int)cur.length() >= 28) endLine = true;
+    const int lineH = 12;
+    const int textTopY = boxY + 16;
+    const int perPage = max(1, (boxH - 18) / lineH);
+    if (curLine < _topLine) _topLine = curLine;
+    if (curLine >= _topLine + perPage) _topLine = curLine - perPage + 1;
+    if (_topLine < 0) _topLine = 0;
+
+    CANVAS->setClipRect(boxX + 2, textTopY - 1, boxW - 4, perPage * lineH + 2);
+    CANVAS->setFont(&fonts::Font2);
+    bool blinkOn = ((millis() / 480) % 2) == 0;
+
+    for (int i = 0; i < perPage && (_topLine + i) < (int)_vlines.size(); i++) {
+      int li = _topLine + i;
+      int yy = textTopY + i * lineH;
+      String ls = _text.substring(_vlines[li].start, _vlines[li].start + _vlines[li].len);
+
+      // Ligne active legerement soulignee
+      if (li == curLine) {
+        CANVAS->fillRoundRect(textX - 2, yy, textW + 4, lineH - 1, 2, t.surfaceContainerHigh);
       }
-      if (endLine) {
-        if (curLine >= _topLine && curLine < _topLine + perPage) {
-          CANVAS->drawString(cur.length() ? cur : " ", 8, y);
-          if (curLine == line) {
-            int cx = 8 + col * 8;
-            CANVAS->fillRect(cx, y + 1, 6, 8, mixColor(t.accent, t.bg, 0.35f));
-            CANVAS->setTextColor(t.text);
-            CANVAS->drawString(cur, 8, y);
-          }
-          y += 11;
-        }
-        curLine++;
-        cur = "";
-        idx = i + 1;
-        if (curLine >= _topLine + perPage && line < curLine) break;
+      CANVAS->setTextColor(t.text);
+      CANVAS->drawString(ls.c_str(), textX, yy + 1);
+
+      if (li == curLine && blinkOn) {
+        String before = _text.substring(_vlines[li].start, _vlines[li].start + curCol);
+        int cx = textX + CANVAS->textWidth(before);
+        CANVAS->fillRect(cx, yy + 1, 2, lineH - 3, t.primary);
       }
     }
-    (void)idx;
+    CANVAS->clearClipRect();
+
+    if ((int)_vlines.size() > perPage) {
+      drawScrollbar(boxX + boxW - 4, textTopY, perPage * lineH, (int)_vlines.size(), perPage, _topLine, t.primary);
+    }
+
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Esc=Sauver+Retour  Ctrl+S  Fleches=Curseur", 6, scrH() - 2);
+    CANVAS->drawString("ESC:Sauver+Retour  Ctrl+S:Sauver", 6, scrH() - 2);
     CANVAS->setTextDatum(top_left);
   }
 };

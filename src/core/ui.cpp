@@ -136,6 +136,18 @@ void drawStatusBar(const char* title) {
     drawBadge(rx - 22, 4, "LCK", t.danger, t.surfaceContainerLowest);
     rx -= 25;
   }
+  if (SYS.hasActiveTimer()) {
+    char tmr[12];
+    if (SYS.timerBadgeStr(tmr, sizeof(tmr))) {
+      CANVAS->setFont(&fonts::Font2);
+      int tw = CANVAS->textWidth(tmr) + 8;
+      if (rx - tw > 60) {
+        drawBadge(rx - tw, 4, tmr, SYS.timers.timerDone ? t.danger : t.primaryContainer,
+                  SYS.timers.timerDone ? t.surfaceContainerLowest : t.onPrimaryContainer);
+        rx -= tw + 3;
+      }
+    }
+  }
 
   // Titre tronque proprement entre l'horloge et la telemetrie
   int titleX = 40;
@@ -333,8 +345,7 @@ static int drawMenuListImpl(int x, int y, int w, int itemH, int count,
     _listPillY.snap(targetY);
     _lastListId = listId;
   } else {
-    _listPillY.setTarget(targetY);
-    _listPillY.update(0.016f);
+    _listPillY.snap(targetY);
   }
 
   CANVAS->setClipRect(x, y, w, rows * itemH + 1);

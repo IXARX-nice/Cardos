@@ -76,27 +76,27 @@ Sans carte SD, tout retombe sur la mémoire interne (LittleFS) — bascule via *
 
 | App | Description | Touches clés |
 |---|---|---|
-| **Fichiers** | Navigation SD/LittleFS, copier/couper/coller, renommer, visionneuses texte/image/WAV | `m` actions split-pane · `n` nouveau · `Ctrl+F` dossier · `Del` supprimer · `Tab` SD/LFS |
+| **Fichiers** | Navigation SD/LittleFS, copier/couper/coller, renommer, visionneuses texte/image/WAV (streaming), fonds `.bmp` | `m` actions · `f` fond d'écran BMP · `Tab` SD/LFS |
 | **Notes** | Éditeur plein écran, sauvegarde SD | `Ctrl+S` sauver · `Esc` sauver+retour |
 | **Calculatrice** | Scientifique (`sin cos tan ln log sqrt ^ % ()`) + mode programmeur DEC/HEX/BIN/ASCII | `Tab` / `Shift+Tab` changer de mode |
-| **Horloge** | Grand format + anneau secondes, chrono, minuteur, Pomodoro 25/5, alarme | `e` alarme HHMM · `Tab` onglet |
-| **Wi-Fi** | Scan RSSI/canal/chiffrement, connexion, mots de passe persistés, NTP | `r` scanner · `x` déconnecter · `m` actions |
+| **Horloge** | Grand format + anneau secondes, chrono, **minuteur / Pomodoro / alarme en arrière-plan** | `e` alarme · `Del` reset · `Tab` onglet |
+| **Wi-Fi** | Scan **asynchrone** (zero freeze) avec spinner, auto-connexion au boot, mots de passe persistés, NTP | `r` scanner · `x` déconnecter · `m` actions |
 | **NetTools** | Infos IP/MAC, ping TCP graphique, scan de ports, découverte LAN | `e` cible · `Entrée` lancer · `Tab` onglet |
-| **Bluetooth** | Scanner BLE (distance RSSI), beacon iBeacon, **clavier HID sans fil** | `Entrée` activer · `Tab` onglet (désactivé en HID actif) |
-| **Sécurité** | Détecteur passif de deauth 802.11 + portail captif sur AP propre (défensif) | `Entrée` portail · `r` reset · `Tab` onglet |
+| **Bluetooth** | Scan BLE **asynchrone** (zero freeze), beacon iBeacon, **clavier HID sans fil** | `Entrée`/`r` scan · `Tab` onglet |
+| **Sécurité** | Détecteur passif de deauth + portail captif local + **testeur de sécurité mot de passe** (local) | `Entrée` tester · `Del` stop · `Tab` onglet |
 | **InfraRouge** | Codes marques NEC/Sony, TV-B-Gone (ligne sélectionnable), fichiers `.ir` Flipper | `g` TV-B-Gone · `Tab` Marques/.ir |
-| **Audio Studio** | Dictaphone WAV + vumètre, piano 4 ondes, rythme 120 BPM, lecteur WAV | Piano : `a w s e d f…` · `Tab` onglet |
+| **Audio Studio** | Dictaphone WAV + vumètre, piano 4 ondes, rythme 120 BPM, **lecteur WAV streaming (~4 Ko RAM)** | Piano : `a w s e d f…` · `Tab` onglet |
 | **GPIO/I2C** | Scan I2C Grove, scope analogique, PWM, terminal UART EXT | `Tab` onglet · `Esc` quitte UART vers onglets |
-| **Snake / Tetris / Flappy / 2048 / CHIP-8** | Arcade 60 FPS ; CHIP-8 charge vos `.ch8` | `w/a/s/d` ou `; , . /` (ou `Fn+flèches`) |
+| **Snake / Tetris / Flappy / GeoDash / 2048 / CHIP-8** | Arcade 60 FPS (nouveau **GeoDash** + Flappy adouci + Tetris réaligné) | `w/a/s/d`, `; , . /` ou `Espace` |
 | **E-Book** | Lecteur paginé, page mémorisée, mode nuit | `f` police · `n` nuit |
-| **Paramètres** | Sous-menu split-pane, 5 thèmes Material You, radios, NTP, infos, formatage | `←/→` ajuster · `m` volet · `f` ×2 formater |
+| **Paramètres** | Sous-menu instantané, 5 thèmes, **auto-dim 10–30 s**, **fond d'écran BMP**, **Wi-Fi boot**, NTP | `←/→` ajuster · `m` volet · `f` ×2 formater |
 
 ## 🗂️ Architecture
 
 ```
-include/core/   anim (easing/spring zero-alloc) · theme (tokens Material You 3) · system · input (NavAction sans Fn) · audio · storage · ui (sprite) · app
-include/ui/     launcher (grille animée) · quickmenu (overlay G0) · submenu (split-pane/drawer réutilisable)
-include/apps/   fabriques des 18 applications
+include/core/   logic (pure C++11 testable) · wavplayer (streaming) · anim · theme · system (timers/dim/boot Wi-Fi) · input · audio · storage · ui · app
+include/ui/     launcher (grille animée) · quickmenu (grille Android G0) · submenu (split-pane/drawer réutilisable)
+include/apps/   fabriques des 19 applications
 src/apps/       une application par fichier, cycle de vie strict onEnter/onExit
 src/main.cpp    boot splash, boucle, G0 global, torche, verrou clavier, capture
 ```

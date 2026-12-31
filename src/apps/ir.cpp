@@ -177,7 +177,7 @@ private:
   void draw() {
     const Theme& t = th();
     drawTabs();
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_left);
     int y0 = CONTENT_Y + 21;
@@ -194,11 +194,11 @@ private:
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
       CANVAS->drawString("Copiez vos .ir Flipper Zero dans " DIR_IR, 6, scrH() - 11);
     } else {
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString("TV-B-Gone...", scrW() / 2, 55);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString(String(_blastIdx) + " / 12 codes POWER", scrW() / 2, 72);
       CANVAS->drawString("Esc = interrompre", scrW() / 2, 86);

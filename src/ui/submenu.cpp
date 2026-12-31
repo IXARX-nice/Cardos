@@ -289,12 +289,8 @@ void SubMenu::draw() {
   if (_itemCount > 0) {
     int barPad = (_itemCount > rows) ? 5 : 2;
     int innerW = lw - barPad - 4;
-    float targetY = (float)(bodyY + 2 + (_sel - _scroll) * rowH);
-    if (fabsf(_pillLeft.value - targetY) > rowH * 4) _pillLeft.snap(targetY);
-    else _pillLeft.setTarget(targetY);
-
+    int py = bodyY + 2 + (_sel - _scroll) * rowH;
     CANVAS->setClipRect(lx + 1, bodyY + 1, lw - 2, bodyH - 2);
-    int py = (int)(_pillLeft.value + 0.5f);
     uint32_t pCol = (_pane == 0) ? t.primaryContainer : t.surfaceContainerHigh;
     CANVAS->fillRoundRect(lx + 2, py, innerW, rowH - 1, Shape::INNER, pCol);
     if (_pane == 0) {
@@ -352,13 +348,9 @@ void SubMenu::draw() {
 
     int barPad = (_actionCount > aRows) ? 5 : 2;
     int aInnerW = rightW - barPad - 4;
-    float aTargetY = (float)(bodyY + 2 + (_actSel - _actScroll) * arH);
-    if (fabsf(_pillRight.value - aTargetY) > arH * 4) _pillRight.snap(aTargetY);
-    else _pillRight.setTarget(aTargetY);
-
+    int apy = bodyY + 2 + (_actSel - _actScroll) * arH;
     CANVAS->setClipRect(rightX + 1, bodyY + 1, rightW - 2, bodyH - 2);
     if (_pane == 1) {
-      int apy = (int)(_pillRight.value + 0.5f);
       CANVAS->fillRoundRect(rightX + 2, apy, aInnerW, arH - 1, Shape::INNER, t.primaryContainer);
       CANVAS->fillRoundRect(rightX + 2, apy + 2, 2, arH - 5, 1, t.primary);
     }

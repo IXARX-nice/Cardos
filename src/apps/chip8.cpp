@@ -198,7 +198,7 @@ private:
 
   void drawList() {
     const Theme& t = th();
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_left);
     CANVAS->drawString(String(DIR_ROMS) + " (.ch8) — Entree pour jouer", 6, CONTENT_Y + 1);
@@ -223,7 +223,7 @@ private:
       for (int xx = 0; xx < W; xx++)
         if (_gfx[yy * W + xx]) CANVAS->fillRect(ox + xx * cell, oy + yy * cell, cell - 1, cell - 1, t.accent);
     _drawFlag = false;
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_center);
     CANVAS->drawString("Esc = liste des ROMs  |  1234/QWER/ASDF/ZXCV", scrW() / 2, scrH() - 3);

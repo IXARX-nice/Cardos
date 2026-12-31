@@ -184,7 +184,7 @@ private:
     for (auto& e : _books) labels.push_back(e.name + "  " + STO.fmtSize(e.size));
     if (labels.empty()) labels.push_back("(aucun livre — dossier /ebooks)");
     _scroll = drawMenuList(4, CONTENT_Y + 4, scrW() - 8, 13, labels, _sel, _scroll, th().primaryContainer, 14);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(th().sub);
     CANVAS->setTextDatum(bottom_left);
     CANVAS->drawString("Livres .txt/.md depuis /ebooks et /notes", 6, scrH() - 2);
@@ -196,9 +196,9 @@ private:
     uint32_t bg = _night ? 0x0A0A0A : t.text;
     uint32_t fg = _night ? t.text : 0x14181C;
     CANVAS->fillRoundRect(4, CONTENT_Y, scrW() - 8, scrH() - CONTENT_Y - 4, 10, bg);
-    if (_font == 0) CANVAS->setTextFont(&fonts::Font2);
-    else if (_font == 1) CANVAS->setTextFont(&fonts::FreeSans9pt7b);
-    else CANVAS->setTextFont(&fonts::Font4);
+    if (_font == 0) CANVAS->setFont(&fonts::Font2);
+    else if (_font == 1) CANVAS->setFont(&fonts::FreeSans9pt7b);
+    else CANVAS->setFont(&fonts::Font4);
     CANVAS->setTextColor(fg);
     CANVAS->setTextDatum(top_left);
     int lpp = linesPerPage();
@@ -213,7 +213,7 @@ private:
     int pc = pageCount();
     float fr = pc > 1 ? (float)_page / (pc - 1) : 1.f;
     progressBar(10, scrH() - 14, scrW() - 70, 5, fr, t.accent);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_right);
     char buf[24];

@@ -3,6 +3,7 @@
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/system.h"
+#include "core/wavplayer.h"
 #include "ui/submenu.h"
 #include <SD.h>
 #include <vector>
@@ -88,14 +89,12 @@ private:
   bool _confirmDelete = false;
   String _text, _viewPath;
   int _textTop = 0;
-  uint8_t* _wavBuf = nullptr;
-  size_t _wavSize = 0;
-  bool _wavPlaying = false;
+  WavStreamer _wav;
   String _propsText;
 
   // Sous-menu contextuel split-pane reutilisable (touche m / Opt)
   SubMenu _ctxMenu;
-  static constexpr int CTX_ACT_COUNT = 9;
+  static constexpr int CTX_ACT_COUNT = 11;
   SubMenuItem _ctxItems[1] = {{"Selection", "", nullptr, nullptr, 3, false, 0.f, 0}};
   static const SubMenuItem _ctxActions[CTX_ACT_COUNT];
   char _ctxTitleBuf[40] = "Actions";
@@ -147,6 +146,21 @@ private:
           reload();
         }
         break;
+      case 9:
+        if (n > 0 && !_entries[_sel].isDir && STO.extOf(_entries[_sel].name) == ".bmp") {
+          SYS.setWallpaper(curPath());
+          toast("Fond d'ecran applique !");
+          AudioFX::ok();
+        } else {
+          toast("Selectionnez un .bmp");
+          AudioFX::err();
+        }
+        break;
+      case 10:
+        SYS.setWallpaper("");
+        toast("Fond d'ecran retire");
+        AudioFX::back();
+        break;
       default: break;
     }
   }
@@ -184,8 +198,7 @@ private:
   }
 
   void stopAudio() {
-    if (_wavPlaying) { M5Cardputer.Speaker.stop(5); _wavPlaying = false; }
-    if (_wavBuf) { free(_wavBuf); _wavBuf = nullptr; _wavSize = 0; }
+    _wav.stop();
   }
 
   void openSelected() {
@@ -221,22 +234,11 @@ private:
   }
 
   void playWavFile(const String& p) {
-    stopAudio();
-    File f = _fs->open(p.c_str());
-    if (!f) { toast("Fichier illisible"); return; }
-    size_t n = f.size();
-    if (n > 180000) { f.close(); toast("WAV trop gros (RAM)"); AudioFX::err(); return; }
-    _wavBuf = (uint8_t*)malloc(n);
-    if (!_wavBuf) { f.close(); toast("RAM insuffisante"); return; }
-    f.readBytes((char*)_wavBuf, n);
-    f.close();
-    _wavSize = n;
-    if (M5Cardputer.Speaker.playWav(_wavBuf, _wavSize, 1, 5, true)) {
-      _wavPlaying = true;
+    if (_wav.open(_fs, p, 5)) {
       AudioFX::ok();
     } else {
-      toast("WAV invalide");
-      free(_wavBuf); _wavBuf = nullptr;
+      toast(_wav.lastError());
+      AudioFX::err();
     }
   }
 
@@ -351,12 +353,20 @@ private:
     }
   }
   void updateImage(const InputState& in) {
+    if (in.pressed('f') && STO.extOf(_viewPath) == ".bmp") {
+      SYS.setWallpaper(_viewPath);
+      toast("Fond d'ecran applique !");
+      AudioFX::ok();
+    }
     if (in.pEsc || in.pBackspace) { _mode = Mode::Browse; AudioFX::back(); }
   }
   void updateWav(const InputState& in) {
-    if (in.pEnter) { stopAudio(); toast("Lecture arretee"); }
+    _wav.update();
+    if (in.pEnter) {
+      if (_wav.isPlaying()) { stopAudio(); toast("Lecture arretee"); }
+      else { playWavFile(_viewPath); }
+    }
     if (in.pEsc || in.pBackspace) { stopAudio(); _mode = Mode::Browse; AudioFX::back(); }
-    if (_wavPlaying && !M5Cardputer.Speaker.isPlaying(5)) stopAudio();
   }
 
   void drawHeaderPath() {
@@ -364,7 +374,7 @@ private:
     CANVAS->fillRect(0, CONTENT_Y, scrW(), 14, t.surfaceContainerLow);
     CANVAS->drawFastHLine(0, CONTENT_Y + 13, scrW(), t.outlineVariant);
     drawBadge(5, CONTENT_Y + 1, STO.fsName(_fs), t.primaryContainer, t.onPrimaryContainer);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     char pbuf[40];
     truncateText(_path.c_str(), scrW() - 78, pbuf, sizeof(pbuf));
     CANVAS->setTextColor(t.sub);
@@ -392,20 +402,20 @@ private:
       else
         ok = CANVAS->drawBmpFile(*_fs, _viewPath.c_str(), 0, CONTENT_Y, scrW(), CONTENT_H, 0, 0, 1.0f, 1.0f);
       if (!ok) {
-        CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+        CANVAS->setFont(&fonts::FreeSans9pt7b);
         CANVAS->setTextColor(t.danger);
         CANVAS->setTextDatum(middle_center);
         CANVAS->drawString("Image illisible", scrW() / 2, scrH() / 2);
       }
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.primary);
       CANVAS->setTextDatum(bottom_center);
-      CANVAS->drawString("ESC = retour", scrW() / 2, scrH() - 3);
+      CANVAS->drawString(STO.extOf(_viewPath) == ".bmp" ? "f:Fond d'ecran  ESC:retour" : "ESC = retour", scrW() / 2, scrH() - 3);
       CANVAS->setTextDatum(top_left);
       return;
     }
     if (_mode == Mode::Text) {
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
       int lineNo = 0, y = CONTENT_Y + 3;
@@ -431,23 +441,33 @@ private:
       return;
     }
     if (_mode == Mode::Wav) {
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
-      CANVAS->setTextColor(t.text);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
+      CANVAS->setTextColor(_wav.isPlaying() ? t.primary : t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_wavPlaying ? "Lecture WAV (I2S)" : "Arrete", scrW() / 2, 54);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->drawString(_wav.isPlaying() ? "Lecture WAV" : "Arrete", scrW() / 2, 46);
+      CANVAS->setFont(&fonts::Font2);
       char pbuf[40];
       truncateText(_viewPath.c_str(), scrW() - 20, pbuf, sizeof(pbuf));
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(pbuf, scrW() / 2, 74);
-      CANVAS->drawString("ENT:Stop  ESC:retour", scrW() / 2, 92);
+      CANVAS->drawString(pbuf, scrW() / 2, 64);
+      progressBar(24, 78, scrW() - 48, 6, _wav.progress(), t.primary);
+      char tbuf[40];
+      uint32_t el = _wav.elapsedSec(), dur = _wav.durationSec();
+      snprintf(tbuf, sizeof(tbuf), "%02u:%02u / %02u:%02u  %uHz %ub",
+               (unsigned)(el / 60), (unsigned)(el % 60),
+               (unsigned)(dur / 60), (unsigned)(dur % 60),
+               (unsigned)_wav.sampleRate(), (unsigned)_wav.bitsPerSample());
+      CANVAS->setTextColor(t.text);
+      CANVAS->drawString(tbuf, scrW() / 2, 94);
+      CANVAS->setTextColor(t.sub);
+      CANVAS->drawString("ENT:Play/Stop  ESC:retour", scrW() / 2, 112);
       CANVAS->setTextDatum(top_left);
       return;
     }
     if (_mode == Mode::Props) {
       cardOutlined(6, CONTENT_Y + 4, scrW() - 12, scrH() - CONTENT_Y - 20,
                    t.surfaceContainer, t.outlineVariant, Shape::CARD);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
       int y = CONTENT_Y + 10;
@@ -477,7 +497,7 @@ private:
     _scroll = drawMenuList(4, CONTENT_Y + 16, scrW() - 8, 13, names, _sel, _scroll,
                            t.primaryContainer, 14);
     CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(middle_left);
     CANVAS->drawString("m:Actions  TAB:SD/LFS  n:Nouv", 6, scrH() - 6);
@@ -495,6 +515,8 @@ const SubMenuItem FilesApp::_ctxActions[FilesApp::CTX_ACT_COUNT] = {
   {"Coller",       "Coller ici",             "v",   nullptr, 0, false, 0.f, 0},
   {"Proprietes",   "Details du fichier",     "p",   nullptr, 0, false, 0.f, 0},
   {"Supprimer",    "Supprimer element",      "DEL", nullptr, 0, false, 0.f, 0xFF7B72},
+  {"Fond d'ecran", "Appliquer ce .bmp",      "f",   nullptr, 0, false, 0.f, 0x5CE0A8},
+  {"Retirer fond", "Revenir au theme",       nullptr,nullptr,0, false, 0.f, 0},
 };
 
 AppBase* createFilesApp() { return new FilesApp(); }

@@ -35,19 +35,18 @@ static void closeApp() {
 static void bootSplash() {
   const Theme& t = SYS.theme();
   uint32_t t0 = millis();
-  constexpr uint32_t DUR = 950;
+  constexpr uint32_t DUR = 900;
   while (millis() - t0 < DUR) {
     M5Cardputer.update();
     float f = (float)(millis() - t0) / (float)DUR;
     float e = easeOutExpo(f);
     clearBg();
-    int w = 166, h = 68;
+    int w = 168, h = 68;
     int x = (scrW() - w) / 2;
     int y = (scrH() - h) / 2 - 4 + (int)((1.f - e) * 14.f);
     CANVAS->fillRoundRect(x, y, w, h, Shape::SHEET, t.surfaceContainerLow);
     CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
     CANVAS->fillRect(x + 14, y, 36, 2, t.primary);
-
     CANVAS->setFont(&fonts::FreeSans9pt7b);
     CANVAS->setTextColor(t.primary);
     CANVAS->setTextDatum(middle_center);
@@ -65,40 +64,44 @@ static void bootSplash() {
 void setup() {
   Serial.begin(115200);
   auto cfg = M5.config();
-  M5Cardputer.begin(cfg, true); // true = clavier actif (TCA8418 sur l'ADV)
-
-  SYS.begin();     // reglages NVS + luminosite + volume
-  uiInit();        // sprite double-buffer 240x135
-  STO.begin();     // SD (SPI2) + LittleFS, creation des dossiers
-  AudioFX::init(); // formes d'onde + volume
-
+  M5Cardputer.begin(cfg, true);
+  SYS.begin();
+  uiInit();
+  STO.begin();
+  AudioFX::init();
+  SYS.startBootWifi(); // connexion Wi-Fi automatique non-bloquante si activee
   buildAppRegistry(g_apps);
   g_launcher = new Launcher(g_apps);
   g_appEnterAnim.openDur = 0.16f;
   g_appEnterAnim.snapOpen();
-
   bootSplash();
   AudioFX::bootChime();
-  toast("CardOS pret  G0=Menu", 2000);
+  toast("CardOS " CARDOS_VERSION "  G0=Menu", 1800);
 }
 
 void loop() {
   M5Cardputer.update();
 
-  // Bouton G0 : centre de controle global (appui court)
   bool g0Clicked = M5Cardputer.BtnA.wasClicked();
-
-  // En mode menu rapide ou launcher, la saisie directe WASD / ;.,/ / ` est active.
-  // Dans une app, elle est desactivee seulement si l'app demande du texte libre.
   bool textMode = (!g_quick.active && g_app && g_app->wantsTextInput());
   pollInput(g_in, textMode, g0Clicked);
+
+  // Detection d'activite utilisateur (auto-dim ecran)
+  bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
+                         g_in.pEnter || g_in.pEsc || g_in.pTab || g_in.pShiftTab ||
+                         g_in.pBackspace || g_in.pDel || g_in.pSpace || g_in.pPaneSwitch;
+  if (anyUserActivity) SYS.notifyActivity();
+
+  // Taches systeme en arriere-plan (auto-dim, minuteurs/pomo/alarme, Wi-Fi boot)
+  SYS.updateDim();
+  SYS.tickTimers();
+  SYS.tickBootWifi();
 
   if (g0Clicked) {
     g_quick.toggle();
     g_in.consumeNav();
   }
 
-  // Verrouillage clavier : avale les touches sauf dans le menu rapide
   InputState in = g_in;
   if (SYS.s.kbdLock && !g_quick.active) {
     in.consumeNav();
@@ -106,7 +109,7 @@ void loop() {
     in.enter = in.esc = in.tab = in.backspace = in.del = in.space = false;
   }
 
-  // --- Menu rapide G0 : met l'app en pause et empeche toute fuite d'input ---
+  // --- Menu rapide G0 ---
   if (g_quick.active) {
     QuickAction qa = g_quick.update(in);
     switch (qa) {
@@ -115,6 +118,7 @@ void loop() {
         break;
       case QuickAction::Screenshot:
         g_pendingShot = true;
+        g_quick.snapClosed();
         break;
       case QuickAction::Sleep:
         closeApp();
@@ -141,14 +145,12 @@ void loop() {
       delay(16);
       return;
     }
-    // Le menu vient de se fermer ce frame : purge les fronts residuels
-    // pour ne JAMAIS fermer l'app ni lancer une tuile par accident !
     in.consumeNav();
   } else {
     g_quick.tickAnim(in.dt);
   }
 
-  // --- Lampe torche : ecran blanc luminosite max ---
+  // --- Lampe torche ---
   if (SYS.s.torch) {
     CANVAS->fillScreen(0xFFFFFF);
     CANVAS->setFont(&fonts::Font2);
@@ -161,10 +163,9 @@ void loop() {
     return;
   }
 
-  // --- Rendu principal ---
+  // --- Rendu propre de l'app ou du launcher ---
   clearBg();
   g_appEnterAnim.update(in.dt);
-
   if (g_app) {
     if (in.pEsc && g_app->wantsEsc()) {
       AudioFX::back();
@@ -197,20 +198,19 @@ void loop() {
     }
   }
 
-  // Si QuickMenu est en cours de fermeture animee, termine le slide proprement
-  if (g_quick.isVisible()) g_quick.draw();
-
-  // Capture d'ecran demandee depuis le menu rapide (frame propre)
+  // Capture d'ecran AVANT tout overlay (QuickMenu / Toast) pour un BMP 100% propre !
   if (g_pendingShot) {
     g_pendingShot = false;
-    if (SYS.screenshot(*CANVAS)) toast("Capture sauvee " DIR_SHOTS);
-    else toast("Capture impossible (SD ?)");
+    g_quick.snapClosed();
+    if (SYS.screenshot(*CANVAS)) toast("Capture sauvee " DIR_SHOTS, 1800);
+    else toast("Capture impossible (SD ?)", 2000);
   }
 
+  if (g_quick.isVisible()) g_quick.draw();
   drawToast(in.dt);
   CANVAS->pushSprite(0, 0);
 
-  // Alerte batterie faible (une fois par minute)
+  // Alerte batterie faible (1x / min)
   if (millis() - g_lastLowBatBeep > 60000) {
     int lvl = SYS.batteryLevel();
     if (lvl >= 0 && lvl <= 12 && !SYS.charging()) {

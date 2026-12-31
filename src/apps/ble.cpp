@@ -15,12 +15,16 @@ class BleApp : public AppBase {
 public:
   const char* title() const override { return "Bluetooth"; }
   bool wantsTextInput() const override { return _mode == 2 && _hidStarted; }
+  bool wantsEsc() const override { return true; }
 
   void onEnter() override {
     SYS.s.btOn = true;
     if (!BLEDevice::getInitialized()) BLEDevice::init("CardputerADV");
+    startAsyncScan();
   }
+
   void onExit() override {
+    stopScanWait();
     stopAdvertise();
     if (_hidStarted) {
       BLEDevice::deinit(false);
@@ -35,18 +39,31 @@ public:
       _serverCb = nullptr;
     }
     _devs.clear();
+    _scanTmp.clear();
   }
 
   void onUpdate(const InputState& in) override {
-    if (_pendingScan) {
-      _pendingScan = false;
-      doScan();
+    if (_scanDone) {
+      _scanDone = false;
+      _scanning = false;
+      _scanTask = nullptr;
+      _devs = _scanTmp;
+      _scanTmp.clear();
+      for (size_t i = 0; i < _devs.size(); i++)
+        for (size_t j = i + 1; j < _devs.size(); j++)
+          if (_devs[j].rssi > _devs[i].rssi) { Dev t = _devs[i]; _devs[i] = _devs[j]; _devs[j] = t; }
+      _scannedOnce = true;
+      _sel = 0;
+      _scroll = 0;
+      toast(String(_devs.size()) + " appareils BLE", 1400);
+      AudioFX::ok();
     }
-    // Ne pas detourner Tab pendant l'utilisation active du clavier BLE HID !
+
     if (!(_mode == 2 && _hidStarted)) {
       if (in.pTab) { _mode = (_mode + 1) % 3; AudioFX::tabSwitch(); }
       else if (in.pShiftTab) { _mode = (_mode + 2) % 3; AudioFX::tabSwitch(); }
     }
+
     switch (_mode) {
       case 0: updateScan(in); break;
       case 1: updateBeacon(in); break;
@@ -57,11 +74,18 @@ public:
 
 private:
   int _mode = 0; // 0 scan 1 beacon 2 HID
-  bool _pendingScan = false;
+  volatile bool _scanning = false;
+  volatile bool _scanDone = false;
+  volatile bool _cancelScan = false;
+  uint32_t _scanStartMs = 0;
+  TaskHandle_t _scanTask = nullptr;
   bool _scannedOnce = false;
+
   struct Dev { String name; int rssi = -127; String addr; };
   std::vector<Dev> _devs;
+  std::vector<Dev> _scanTmp;
   int _sel = 0, _scroll = 0;
+
   bool _advertising = false;
   bool _hidStarted = false;
   bool _hidConnected = false;
@@ -77,43 +101,76 @@ private:
   };
   ServerCb* _serverCb = nullptr;
 
-  float distM(int rssi) {
+  static float distM(int rssi) {
     float d = powf(10.f, (-59.f - rssi) / 20.f);
     if (d < 0.1f) d = 0.1f;
     if (d > 999.f) d = 999.f;
     return d;
   }
 
-  void doScan() {
+  static void scanTaskEntry(void* param) {
+    BleApp* self = (BleApp*)param;
     BLEScan* scan = BLEDevice::getScan();
     scan->setActiveScan(true);
     scan->setInterval(100);
     scan->setWindow(99);
-    BLEScanResults results = scan->start(5, false);
-    _devs.clear();
-    for (int i = 0; i < results.getCount(); i++) {
-      BLEAdvertisedDevice d = results.getDevice(i);
-      Dev dev;
-      dev.name = d.getName().length() ? String(d.getName().c_str()) : String("(sans nom)");
-      dev.rssi = d.getRSSI();
-      dev.addr = String(d.getAddress().toString().c_str());
-      _devs.push_back(dev);
+    BLEScanResults results = scan->start(4, false);
+    if (!self->_cancelScan) {
+      self->_scanTmp.clear();
+      int cnt = results.getCount();
+      if (cnt > 48) cnt = 48;
+      self->_scanTmp.reserve(cnt);
+      for (int i = 0; i < cnt; i++) {
+        BLEAdvertisedDevice d = results.getDevice(i);
+        Dev dev;
+        dev.name = d.getName().length() ? String(d.getName().c_str()) : String("(sans nom)");
+        dev.rssi = d.getRSSI();
+        dev.addr = String(d.getAddress().toString().c_str());
+        self->_scanTmp.push_back(dev);
+      }
     }
     scan->clearResults();
-    for (size_t i = 0; i < _devs.size(); i++)
-      for (size_t j = i + 1; j < _devs.size(); j++)
-        if (_devs[j].rssi > _devs[i].rssi) { Dev t = _devs[i]; _devs[i] = _devs[j]; _devs[j] = t; }
-    _scannedOnce = true;
-    _sel = 0; _scroll = 0;
-    toast(String(_devs.size()) + " appareils BLE");
-    AudioFX::ok();
+    self->_scanDone = true;
+    self->_scanTask = nullptr;
+    vTaskDelete(nullptr);
+  }
+
+  void startAsyncScan() {
+    if (_scanning || _scanTask != nullptr) return;
+    _cancelScan = false;
+    _scanDone = false;
+    _scanTmp.clear();
+    _scanStartMs = millis();
+    _scanning = true;
+    BaseType_t ok = xTaskCreatePinnedToCore(scanTaskEntry, "ble_scan", 4096, this, 1, &_scanTask, 0);
+    if (ok != pdPASS) {
+      _scanning = false;
+      _scanTask = nullptr;
+      toast("Scan BLE indispo (RAM)");
+      AudioFX::err();
+    }
+  }
+
+  void stopScanWait() {
+    if (!_scanning && _scanTask == nullptr) return;
+    _cancelScan = true;
+    BLEScan* scan = BLEDevice::getScan();
+    if (scan) scan->stop();
+    uint32_t t0 = millis();
+    while (_scanTask != nullptr && millis() - t0 < 2000) {
+      delay(15);
+    }
+    _scanning = false;
+    _scanDone = false;
+    _scanTask = nullptr;
   }
 
   void updateScan(const InputState& in) {
+    if (_scanning) return;
     int n = (int)_devs.size();
     if (in.pDown && _sel < n - 1) { _sel++; AudioFX::navTick(); }
     if (in.pUp && _sel > 0) { _sel--; AudioFX::navTick(); }
-    if (in.pEnter) _pendingScan = true;
+    if (in.pEnter || in.pressed('r')) startAsyncScan();
   }
 
   void stopAdvertise() {
@@ -124,6 +181,7 @@ private:
   }
 
   void startBeacon() {
+    stopScanWait();
     BLEAdvertising* adv = BLEDevice::getAdvertising();
     _advRef = adv;
     adv->stop();
@@ -154,6 +212,7 @@ private:
   static const uint8_t _reportMap[63];
 
   void startHid() {
+    stopScanWait();
     BLEServer* server = BLEDevice::createServer();
     if (_serverCb) { delete _serverCb; _serverCb = nullptr; }
     _serverCb = new ServerCb();
@@ -207,12 +266,16 @@ private:
     drawTabBar(TABS, 3, _mode);
     int y0 = CONTENT_Y + 21;
     if (_mode == 0) {
-      if (_pendingScan) {
-        drawScanSpinner(scrW() / 2, 66, 12, t.primary, t.surfaceContainerHighest, millis());
-        CANVAS->setTextFont(&fonts::Font2);
+      if (_scanning) {
+        drawScanSpinner(scrW() / 2, 68, 13, t.primary, t.surfaceContainerHighest, millis());
+        CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.text);
         CANVAS->setTextDatum(middle_center);
-        CANVAS->drawString("Scan BLE (5 s)...", scrW() / 2, 92);
+        CANVAS->drawString("Scan BLE en cours...", scrW() / 2, 92);
+        char ebuf[24];
+        snprintf(ebuf, sizeof(ebuf), "%us / 4s", (unsigned)min(4u, (unsigned)((millis() - _scanStartMs) / 1000)));
+        CANVAS->setTextColor(t.sub);
+        CANVAS->drawString(ebuf, scrW() / 2, 106);
         CANVAS->setTextDatum(top_left);
         return;
       }
@@ -227,37 +290,37 @@ private:
       else if (labels.empty()) labels.push_back("(rien — ENT pour rescanner)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
       CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->setTextDatum(middle_left);
-      CANVAS->drawString("ENT:Scanner  TAB:Onglet", 6, scrH() - 6);
+      CANVAS->drawString("ENT/r:Scan  TAB:Onglet", 6, scrH() - 6);
       CANVAS->setTextDatum(top_left);
     } else if (_mode == 1) {
       if (_advertising) drawPulseDot(scrW() / 2, 54, 4, t.primary, millis());
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_advertising ? t.primary : t.text);
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString(_advertising ? "iBeacon ACTIF" : "Beacon arrete", scrW() / 2, 72);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("CardOS-Bacon  |  ENT = Start/Stop", scrW() / 2, 94);
       CANVAS->setTextDatum(top_left);
     } else {
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_hidConnected ? t.ok : t.text);
       CANVAS->setTextDatum(middle_center);
       if (!_hidStarted) {
         CANVAS->drawString("Clavier BLE HID", scrW() / 2, 58);
-        CANVAS->setTextFont(&fonts::Font2);
+        CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
         CANVAS->drawString("ENT = activer  puis appairez", scrW() / 2, 78);
         CANVAS->drawString("'Cardputer ADV KB'", scrW() / 2, 92);
       } else {
         CANVAS->drawString(_hidConnected ? "HID connecte : tapez !" : "Attente appairage...", scrW() / 2, 62);
-        CANVAS->setTextFont(&fonts::Font2);
+        CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
         CANVAS->drawString("Toutes touches transmises", scrW() / 2, 80);
-        CANVAS->drawString("Del = arreter HID", scrW() / 2, 95);
+        CANVAS->drawString("Fn+Del = arreter HID", scrW() / 2, 95);
       }
       CANVAS->setTextDatum(top_left);
     }

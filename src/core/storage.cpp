@@ -15,6 +15,7 @@ bool Storage::begin() {
     LittleFS.mkdir(DIR_NOTES);
     LittleFS.mkdir(DIR_EBOOKS);
     LittleFS.mkdir(DIR_SYSTEM);
+    LittleFS.mkdir(DIR_WALLS);
   }
   return sdOk || lfsOk;
 }
@@ -22,7 +23,7 @@ bool Storage::begin() {
 void Storage::ensureDirs() {
   if (!sdOk) return;
   SD.mkdir(DIR_MUSIC); SD.mkdir(DIR_IR); SD.mkdir(DIR_ROMS);
-  SD.mkdir(DIR_NOTES); SD.mkdir(DIR_EBOOKS); SD.mkdir(DIR_SHOTS);
+  SD.mkdir(DIR_NOTES); SD.mkdir(DIR_EBOOKS); SD.mkdir(DIR_SHOTS); SD.mkdir(DIR_WALLS);
   SD.mkdir(DIR_PHOTOS); SD.mkdir(DIR_SYSTEM);
 }
 

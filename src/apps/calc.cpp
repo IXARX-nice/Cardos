@@ -11,6 +11,7 @@ class CalcApp : public AppBase {
 public:
   const char* title() const override { return "Calculatrice"; }
   bool wantsTextInput() const override { return true; }
+
   void onUpdate(const InputState& in) override {
     if (_devMode) updateDev(in);
     else updateStd(in);
@@ -74,7 +75,6 @@ private:
         consume(')');
         return v;
       }
-      // fonctions
       if (i < (int)s.length() && isalpha((unsigned char)s[i])) {
         int st = i;
         while (i < (int)s.length() && isalpha((unsigned char)s[i])) i++;
@@ -103,13 +103,8 @@ private:
   String fmt(double v) {
     if (isnan(v)) return "NaN";
     if (isinf(v)) return "Inf";
-    if (fabs(v - (long)v) < 1e-9 && fabs(v) < 1e15) return String((long long)v);
+    if (fabs(v - (long long)v) < 1e-9 && fabs(v) < 1e15) return String((long long)v);
     return String(v, 6);
-  }
-  String fmtSci(double v) {
-    char buf[32];
-    snprintf(buf, sizeof(buf), "%.6g", v);
-    return buf;
   }
 
   void evaluate() {
@@ -120,11 +115,11 @@ private:
     _err = (p.i < (int)_expr.length()) || isnan(v);
     _result = _err ? "Erreur" : fmt(v);
     if (!_err) AudioFX::ok(); else AudioFX::err();
-    (void)0;
   }
 
   void updateStd(const InputState& in) {
     if (in.pTab || in.pShiftTab) { _devMode = true; AudioFX::tabSwitch(); return; }
+    if (in.pDel) { _expr = ""; _result = ""; _history = ""; _err = false; return; }
     if (in.pBackspace) { if (_expr.length()) _expr.remove(_expr.length() - 1); return; }
     if (in.pEnter) { evaluate(); return; }
     for (size_t i = 0; i < in.chars.length(); i++) {
@@ -134,6 +129,14 @@ private:
         if ((int)_expr.length() < 48) _expr += c;
       }
     }
+  }
+
+  int autoBase(const String& t) {
+    for (size_t i = 0; i < t.length(); i++) {
+      char c = t[i];
+      if (c >= 'a' && c <= 'f') return 16;
+    }
+    return 10;
   }
 
   long long parseDev() {
@@ -149,17 +152,9 @@ private:
     char* end = nullptr;
     long long v = strtoll(p, &end, base);
     if (end != p && *end != 0) {
-      // retombe en decimal si la saisie contient des chiffres hex purs
       v = strtoll(t.c_str(), nullptr, autoBase(t));
     }
     return v;
-  }
-  int autoBase(const String& t) {
-    for (size_t i = 0; i < t.length(); i++) {
-      char c = t[i];
-      if ((c >= 'a' && c <= 'f')) return 16;
-    }
-    return 10;
   }
 
   void updateDev(const InputState& in) {
@@ -181,46 +176,66 @@ private:
 
   void draw() {
     const Theme& t = th();
-    chip(6, CONTENT_Y + 2, 86, 16, "Standard", !_devMode);
-    chip(98, CONTENT_Y + 2, 86, 16, "Programmeur", _devMode);
-    CANVAS->setTextFont(&fonts::Font2);
+    chip(6, CONTENT_Y + 2, 82, 16, "Standard", !_devMode);
+    chip(92, CONTENT_Y + 2, 86, 16, "Programmeur", _devMode);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
-    CANVAS->setTextDatum(top_right);
-    CANVAS->drawString("Tab = mode", scrW() - 6, CONTENT_Y + 6);
+    CANVAS->setTextDatum(middle_right);
+    CANVAS->drawString("TAB:mode", scrW() - 6, CONTENT_Y + 10);
     CANVAS->setTextDatum(top_left);
 
     if (!_devMode) {
-      CANVAS->fillRoundRect(6, CONTENT_Y + 24, scrW() - 12, 52, 14, t.surface);
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      // Carte d'affichage haute (74 px) avec 3 lignes strictement separees et clippees
+      int cx = 6, cy = CONTENT_Y + 22, cw = scrW() - 12, ch = 74;
+      cardOutlined(cx, cy, cw, ch, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+      CANVAS->setClipRect(cx + 4, cy + 2, cw - 8, ch - 4);
+
+      // Ligne 1 : historique (Font2, y = cy + 5..cy + 19)
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
-      CANVAS->setTextDatum(bottom_right);
-      CANVAS->drawString(_history, scrW() - 14, CONTENT_Y + 40);
-      CANVAS->setTextDatum(top_left);
-      CANVAS->setTextColor(_err ? t.danger : t.accent);
-      String shown = _expr;
-      if (shown.length() > 24) shown = shown.substring(shown.length() - 24);
-      CANVAS->setTextDatum(bottom_right);
-      CANVAS->drawString(shown, scrW() - 14, CONTENT_Y + 58);
-      CANVAS->setTextFont(&fonts::Font4);
+      CANVAS->setTextDatum(top_right);
+      char hbuf[44];
+      truncateText(_history.c_str(), cw - 14, hbuf, sizeof(hbuf));
+      CANVAS->drawString(_history.length() ? hbuf : " ", cx + cw - 8, cy + 5);
+
+      CANVAS->drawFastHLine(cx + 8, cy + 21, cw - 16, t.outlineVariant);
+
+      // Ligne 2 : expression saisie (FreeSans9pt7b, y = cy + 24..cy + 42)
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
+      CANVAS->setTextColor(_err ? t.danger : t.primary);
+      CANVAS->setTextDatum(middle_right);
+      const char* ep = _expr.c_str();
+      while (*ep && CANVAS->textWidth(ep) > cw - 16) ep++;
+      CANVAS->drawString(_expr.length() ? ep : "0", cx + cw - 8, cy + 33);
+
+      // Ligne 3 : resultat (Font4, y = cy + 45..cy + 71)
+      CANVAS->setFont(&fonts::Font4);
       CANVAS->setTextColor(t.text);
-      CANVAS->drawString(_result.length() ? _result : " ", scrW() - 14, CONTENT_Y + 62);
+      CANVAS->setTextDatum(middle_right);
+      const char* rp = _result.c_str();
+      if (_result.length()) {
+        if (CANVAS->textWidth(rp) > cw - 16) CANVAS->setFont(&fonts::FreeSans9pt7b);
+        CANVAS->drawString(rp, cx + cw - 8, cy + 58);
+      }
+
+      CANVAS->clearClipRect();
       CANVAS->setTextDatum(top_left);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->setTextDatum(bottom_left);
-      CANVAS->drawString("sin cos tan ln log sqrt ^ % ()  Entree=Evalue", 6, scrH() - 2);
+      CANVAS->drawString("sin cos tan ln log sqrt ^ % ()  ENT:=", 6, scrH() - 2);
       CANVAS->setTextDatum(top_left);
     } else {
-      CANVAS->fillRoundRect(6, CONTENT_Y + 24, scrW() - 12, 30, 12, t.surface);
-      CANVAS->setTextFont(&fonts::Font4);
-      CANVAS->setTextColor(t.accent);
+      cardOutlined(6, CONTENT_Y + 22, scrW() - 12, 30, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+      CANVAS->setFont(&fonts::Font4);
+      CANVAS->setTextColor(t.primary);
+      CANVAS->setTextDatum(middle_left);
+      CANVAS->drawString((_devInput.length() ? _devInput.c_str() : "0"), 12, CONTENT_Y + 37);
       CANVAS->setTextDatum(top_left);
-      CANVAS->drawString((_devInput.length() ? _devInput : "0"), 12, CONTENT_Y + 32);
-      CANVAS->setTextDatum(top_left);
+
       long long v = parseDev();
       char hx[24], bn[70], asc[8];
       snprintf(hx, sizeof(hx), "0x%llX", v);
-      // binaire
       {
         String b = "";
         unsigned long long uv = (unsigned long long)v;
@@ -230,21 +245,22 @@ private:
       }
       if (v >= 32 && v < 127) snprintf(asc, sizeof(asc), "'%c'", (char)v);
       else snprintf(asc, sizeof(asc), "-");
+
       struct Row { const char* k; String val; };
       Row rows[4] = {{"DEC", String(v)}, {"HEX", hx}, {"BIN", bn}, {"ASCII", asc}};
-      int y = CONTENT_Y + 60;
-      CANVAS->setTextFont(&fonts::Font2);
+      int y = CONTENT_Y + 57;
+      CANVAS->setFont(&fonts::Font2);
       for (auto& r : rows) {
-        CANVAS->setTextColor(t.accent);
+        CANVAS->setTextColor(t.primary);
         CANVAS->drawString(r.k, 10, y);
         CANVAS->setTextColor(t.text);
         String val = r.val;
         if ((int)val.length() > 26) val = "..." + val.substring(val.length() - 23);
         CANVAS->drawString(val, 48, y);
-        y += 13;
+        y += 12;
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("0x.. hex, 0b.. bin, 0o.. oct. Haut/Bas=+/-1", 6, scrH() - 11);
+      CANVAS->drawString("0x hex  0b bin  0o oct  Haut/Bas:+/-1", 6, scrH() - 11);
     }
   }
 };

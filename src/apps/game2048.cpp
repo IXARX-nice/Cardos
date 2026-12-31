@@ -131,13 +131,13 @@ private:
   void draw() {
     const Theme& t = th();
     CANVAS->fillScreen(t.bg);
-    CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+    CANVAS->setFont(&fonts::FreeSans9pt7b);
     CANVAS->setTextColor(t.text);
     CANVAS->setTextDatum(top_left);
     char buf[40];
     snprintf(buf, sizeof(buf), "Score %d", _score);
     CANVAS->drawString(buf, 8, 4);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_right);
     snprintf(buf, sizeof(buf), "Record %d  Esc", _best);
@@ -154,7 +154,7 @@ private:
         uint32_t col = tileColor(v);
         CANVAS->fillRoundRect(cx, cy, cell, cell, 7, col);
         if (v) {
-          CANVAS->setTextFont(v < 100 ? &fonts::Font4 : &fonts::Font2);
+          CANVAS->setFont(v < 100 ? &fonts::Font4 : &fonts::Font2);
           CANVAS->setTextDatum(middle_center);
           CANVAS->setTextColor(v <= 4 ? 0x4A4234 : 0x101418);
           CANVAS->drawString(String(v), cx + cell / 2, cy + cell / 2 + 1);
@@ -164,10 +164,10 @@ private:
     if (_won || _lost) {
       CANVAS->fillRoundRect(40, 50, 160, 48, 14, t.surfaceHigh);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_won ? t.ok : t.danger);
       CANVAS->drawString(_won ? "2048 atteint !" : "Plus de coups", scrW() / 2, 68);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->drawString("Entree = rejouer", scrW() / 2, 84);
       CANVAS->setTextDatum(top_left);

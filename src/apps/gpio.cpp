@@ -99,7 +99,7 @@ private:
     const Theme& t = th();
     drawTabs();
     int y0 = CONTENT_Y + 21;
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextDatum(top_left);
     if (_tab == 0) {
       CANVAS->setTextColor(t.sub);

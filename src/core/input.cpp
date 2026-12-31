@@ -1,8 +1,8 @@
 #include "core/input.h"
+#include "core/logic.h"
 #include <M5Cardputer.h>
 
 namespace {
-
 constexpr uint32_t DEBOUNCE_MS = 28;
 constexpr uint32_t REPEAT_DELAY_MS = 340;
 constexpr uint32_t REPEAT_RATE_MS = 95;
@@ -24,7 +24,6 @@ struct KeyEdge {
     lastRepeatMs = 0;
   }
 
-  // Retourne true sur front montant anti-rebond (+ repeat optionnel)
   bool update(bool raw, uint32_t now, bool allowRepeat) {
     bool fired = false;
     if (raw != rawPrev) {
@@ -76,7 +75,6 @@ void pushNav(InputState& in, NavAction a) {
   in.navMask |= navBit(a);
   if (in.navAction == NavAction::None) in.navAction = a;
 }
-
 } // namespace
 
 bool InputState::pressed(char c) const {
@@ -117,7 +115,6 @@ void pollInput(InputState& in, bool textMode, bool quickG0Clicked) {
   auto& ks = M5Cardputer.Keyboard.keysState();
   bool ch = M5Cardputer.Keyboard.isChange();
   uint32_t now = millis();
-
   if (_lastPollMs == 0) _lastPollMs = now - 16;
   uint32_t rawDt = now - _lastPollMs;
   _lastPollMs = now;
@@ -132,7 +129,6 @@ void pollInput(InputState& in, bool textMode, bool quickG0Clicked) {
   in.navAction = NavAction::None;
   in.navMask = 0;
 
-  // Modificateurs bruts
   in.fn = ks.fn;
   in.ctrl = ks.ctrl;
   in.alt = ks.alt;
@@ -140,31 +136,25 @@ void pollInput(InputState& in, bool textMode, bool quickG0Clicked) {
   in.opt = ks.opt;
   in.modifiers = ks.modifiers;
 
-  // Texte brut + codes HID (conserves intacts pour editeurs et BLE HID)
-  in.chars = "";
-  if (ch) {
-    for (char c : ks.word) in.chars += c;
-  }
-  in.hidCount = 0;
-  for (size_t i = 0; i < ks.hid_keys.size() && i < 6; i++) {
-    in.hid[in.hidCount++] = ks.hid_keys[i];
-  }
-
-  // Touches directionnelles :
-  // 1) Compatibilite native Fn + ';', ',', '.', '/' (ou flags ks.up/down/left/right)
+  // Touches directionnelles : Fn + fleches toujours actives
   const bool fnUp = ks.up || (ks.fn && charHeld(ks.word, ';'));
   const bool fnDown = ks.down || (ks.fn && charHeld(ks.word, '.'));
   const bool fnLeft = ks.left || (ks.fn && charHeld(ks.word, ','));
   const bool fnRight = ks.right || (ks.fn && charHeld(ks.word, '/'));
   const bool fnEsc = ks.esc || (ks.fn && charHeld(ks.word, '`'));
 
-  // 2) Navigation directe SANS Fn (hors saisie texte, sans Ctrl/Alt)
-  const bool allowDirect = !textMode && !ks.ctrl && !ks.alt && !ks.fn;
+  // Navigation directe SANS Fn (hors saisie texte libre, sans Ctrl/Alt)
+  const bool allowDirect = CardLogic::allowDirectNav(textMode, ks.ctrl, ks.alt, ks.fn);
+  // Touche physique Esc / backtick en haut a gauche : fonctionne SANS Fn
+  // meme dans les editeurs/apps (hors Shift pour conserver '~' et Ctrl/Alt)
+  const bool backtickEsc = CardLogic::allowBacktickAsEsc(ks.ctrl, ks.alt, ks.shift) &&
+                           charHeld(ks.word, '`');
+
   const bool rawUp = fnUp || (allowDirect && (charHeld(ks.word, ';') || charHeld(ks.word, 'w', 'W')));
   const bool rawDown = fnDown || (allowDirect && (charHeld(ks.word, '.') || charHeld(ks.word, 's', 'S')));
   const bool rawLeft = fnLeft || (allowDirect && (charHeld(ks.word, ',') || charHeld(ks.word, 'a', 'A')));
   const bool rawRight = fnRight || (allowDirect && (charHeld(ks.word, '/') || charHeld(ks.word, 'd', 'D')));
-  const bool rawEsc = fnEsc || (allowDirect && charHeld(ks.word, '`'));
+  const bool rawEsc = fnEsc || backtickEsc;
   const bool rawEnter = ks.enter;
   const bool rawTab = ks.tab;
   const bool rawBack = ks.backspace;
@@ -172,7 +162,20 @@ void pollInput(InputState& in, bool textMode, bool quickG0Clicked) {
   const bool rawSpace = ks.space;
   const bool rawPaneKey = allowDirect && charHeld(ks.word, 'm', 'M');
 
-  // Detection d'appui court sur Opt (uniquement si aucune autre touche pressee pendant le hold)
+  // Texte brut + codes HID (filtre '`' lorsqu'il agit comme touche Esc)
+  in.chars = "";
+  if (ch) {
+    for (char c : ks.word) {
+      if (backtickEsc && c == '`') continue;
+      in.chars += c;
+    }
+  }
+  in.hidCount = 0;
+  for (size_t i = 0; i < ks.hid_keys.size() && i < 6; i++) {
+    in.hid[in.hidCount++] = ks.hid_keys[i];
+  }
+
+  // Appui court Opt -> PANE_SWITCH (hors mode texte)
   bool optTap = false;
   bool anyOtherKey = rawUp || rawDown || rawLeft || rawRight || rawEnter || rawEsc ||
                      rawTab || rawBack || rawDel || rawSpace || !ks.word.empty();
@@ -187,7 +190,6 @@ void pollInput(InputState& in, bool textMode, bool quickG0Clicked) {
     _optChorded = false;
   }
 
-  // Garde-fou anti double-declenchement juste apres fermeture/ouverture d'overlay
   if (_suppressUntilRelease) {
     bool anyHeld = rawUp || rawDown || rawLeft || rawRight || rawEnter || rawEsc ||
                    rawTab || rawBack || rawDel || rawSpace || rawPaneKey;

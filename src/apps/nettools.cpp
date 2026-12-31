@@ -90,7 +90,7 @@ private:
   }
 
   void updatePing(const InputState& in) {
-    if (in.pDel) { _pingRunning = false; _pingSamples.clear(); _pingCount = _pingOk = 0; }
+    if (in.pDel || in.pBackspace) { _pingRunning = false; _pingSamples.clear(); _pingCount = _pingOk = 0; }
     if (!_pingRunning) return;
     if (millis() - _pingLast < 300) return;
     _pingLast = millis();
@@ -160,7 +160,7 @@ private:
 
   void drawLines(const std::vector<String>& lines) {
     const Theme& t = th();
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.text);
     CANVAS->setTextDatum(top_left);
     int y = CONTENT_Y + 22;

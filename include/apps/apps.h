@@ -17,6 +17,7 @@ AppBase* createGpioApp();
 AppBase* createSnakeApp();
 AppBase* createTetrisApp();
 AppBase* createFlappyApp();
+AppBase* createGeoDashApp();
 AppBase* createGame2048App();
 AppBase* createChip8App();
 AppBase* createEbookApp();

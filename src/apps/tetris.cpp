@@ -2,32 +2,34 @@
 #include "core/ui.h"
 #include "core/audio.h"
 #include <string.h>
+#include <stdio.h>
 
-// Tetris simplifie : plateau 10x20 (cellule 5 px), 7 tetrominos, rotation naive,
-// chute acceleree par niveau, score et ligne suivante affichee.
+// Tetris Material You : plateau 10x20 centre (CELL=6, 60x120 px)
+// Panneaux gauche (controles) et droit (SCORE/LIGNES/NIVEAU/SUIVANT) espaces proprement.
 class TetrisApp : public AppBase {
 public:
   const char* title() const override { return "Tetris"; }
   bool fullscreen() const override { return true; }
+
   void onEnter() override { reset(); }
+
   void onUpdate(const InputState& in) override {
     if (_over) {
-      if (in.pEnter) reset();
+      if (in.pEnter || in.pSpace) reset();
       draw();
       return;
     }
     uint32_t now = millis();
-    if (in.pLeft) { tryMove(-1, 0); _moveCd = now + 90; }
-    else if (in.pRight) { tryMove(1, 0); _moveCd = now + 90; }
+    if (in.pLeft) { tryMove(-1, 0); _moveCd = now + 95; }
+    else if (in.pRight) { tryMove(1, 0); _moveCd = now + 95; }
     else if (now >= _moveCd) {
-      if (in.held('a')) { tryMove(-1, 0); _moveCd = now + 75; }
-      else if (in.held('d')) { tryMove(1, 0); _moveCd = now + 75; }
+      if (in.held('a') || in.held(',')) { tryMove(-1, 0); _moveCd = now + 75; }
+      else if (in.held('d') || in.held('/')) { tryMove(1, 0); _moveCd = now + 75; }
     }
     if (in.pUp || in.pEnter) rotate();
     if (in.pSpace) hardDrop();
-    bool soft = in.pDown || in.held('s');
-    uint32_t interval = soft ? 45 : (uint32_t)(700 - (_level - 1) * 55);
-    if (_level > 12) interval = 60;
+    bool soft = in.pDown || in.held('s') || in.held('.');
+    uint32_t interval = soft ? 45 : (uint32_t)max(60, 700 - (_level - 1) * 55);
     if (now - _lastDrop >= interval) {
       _lastDrop = now;
       if (!tryMove(0, 1)) lockPiece();
@@ -36,11 +38,15 @@ public:
   }
 
 private:
-  static constexpr int W8 = 10, H8 = 20, CELL = 5;
-  static constexpr int OX = 62, OY = 6;
-  // pieces : matrices 4x4 en chaines de 16
+  static constexpr int W8 = 10, H8 = 20, CELL = 6;
+  static constexpr int BOARD_W = W8 * CELL;  // 60
+  static constexpr int BOARD_H = H8 * CELL;  // 120
+  static constexpr int OX = (240 - BOARD_W) / 2; // 90
+  static constexpr int OY = (135 - BOARD_H) / 2; // 7
+
   static const char* SHAPES[7];
   static const uint32_t PCOLORS[7];
+
   uint8_t _board[H8][W8];
   uint8_t _piece[4][4];
   int _ptype = 0, _px = 3, _py = 0;
@@ -53,6 +59,7 @@ private:
     const char* s = SHAPES[type];
     for (int i = 0; i < 16; i++) out[i / 4][i % 4] = (s[i] == '#') ? 1 : 0;
   }
+
   bool collides(const uint8_t p[4][4], int px, int py) {
     for (int y = 0; y < 4; y++)
       for (int x = 0; x < 4; x++) {
@@ -63,57 +70,63 @@ private:
       }
     return false;
   }
+
   bool tryMove(int dx, int dy) {
-    if (collides(_piece, _px + dx, _py + dy)) return false;
-    _px += dx; _py += dy;
-    return true;
-  }
-  void rotate() {
-    uint8_t r[4][4];
-    for (int y = 0; y < 4; y++)
-      for (int x = 0; x < 4; x++) r[x][3 - y] = _piece[y][x];
-    if (!collides(r, _px, _py)) {
-      memcpy(_piece, r, sizeof(r));
-      AudioFX::click();
+    if (!collides(_piece, _px + dx, _py + dy)) {
+      _px += dx; _py += dy;
+      return true;
     }
+    return false;
   }
+
+  void rotate() {
+    uint8_t r[4][4] = {};
+    for (int y = 0; y < 4; y++)
+      for (int x = 0; x < 4; x++)
+        r[x][3 - y] = _piece[y][x];
+    if (!collides(r, _px, _py)) { memcpy(_piece, r, 16); AudioFX::click(); }
+    else if (!collides(r, _px - 1, _py)) { memcpy(_piece, r, 16); _px--; AudioFX::click(); }
+    else if (!collides(r, _px + 1, _py)) { memcpy(_piece, r, 16); _px++; AudioFX::click(); }
+  }
+
   void hardDrop() {
-    while (tryMove(0, 1)) { /* chute */ }
+    while (tryMove(0, 1)) _score += 2;
     lockPiece();
-    AudioFX::toneMidi(50, 80, 1);
+    AudioFX::click();
   }
+
   void spawn() {
     _ptype = _nextType;
     _nextType = random(0, 7);
     makePiece(_ptype, _piece);
-    _px = 3; _py = 0;
-    _lastDrop = millis();
-    if (collides(_piece, _px, _py)) {
+    _px = 3; _py = -1;
+    if (collides(_piece, _px, _py + 1)) {
       _over = true;
       AudioFX::err();
     }
   }
+
   void lockPiece() {
     for (int y = 0; y < 4; y++)
       for (int x = 0; x < 4; x++) {
         if (!_piece[y][x]) continue;
         int bx = _px + x, by = _py + y;
-        if (by >= 0 && by < H8 && bx >= 0 && bx < W8) _board[by][bx] = _ptype + 1;
+        if (by >= 0 && by < H8 && bx >= 0 && bx < W8) _board[by][bx] = (uint8_t)(_ptype + 1);
       }
-    AudioFX::toneMidi(58, 50, 0);
     clearLines();
     spawn();
   }
+
   void clearLines() {
     int cleared = 0;
     for (int y = H8 - 1; y >= 0; y--) {
       bool full = true;
-      for (int x = 0; x < W8; x++) if (!_board[y][x]) full = false;
+      for (int x = 0; x < W8; x++) if (!_board[y][x]) { full = false; break; }
       if (full) {
         cleared++;
         for (int yy = y; yy > 0; yy--) memcpy(_board[yy], _board[yy - 1], W8);
         memset(_board[0], 0, W8);
-        y++; // re-examine la ligne courante
+        y++;
       }
     }
     if (cleared) {
@@ -124,97 +137,136 @@ private:
       AudioFX::notify();
     }
   }
+
   void reset() {
     memset(_board, 0, sizeof(_board));
     _score = _lines = 0;
     _level = 1;
     _over = false;
     _nextType = random(0, 7);
+    _lastDrop = millis();
     spawn();
   }
+
   void cell(int gx, int gy, uint32_t col) {
     CANVAS->fillRoundRect(OX + gx * CELL, OY + gy * CELL, CELL - 1, CELL - 1, 1, col);
   }
+
   void drawNextPiece(int ox, int oy) {
     uint8_t p[4][4];
     makePiece(_nextType, p);
     for (int y = 0; y < 4; y++)
       for (int x = 0; x < 4; x++)
-        if (p[y][x]) CANVAS->fillRoundRect(ox + x * 6, oy + y * 6, 5, 5, 1, PCOLORS[_nextType]);
+        if (p[y][x]) CANVAS->fillRoundRect(ox + x * 7, oy + y * 7, 6, 6, 1, PCOLORS[_nextType]);
   }
+
   void draw() {
     const Theme& t = th();
-    CANVAS->fillScreen(t.bg);
-    CANVAS->fillRoundRect(OX - 4, OY - 4, W8 * CELL + 8, H8 * CELL + 8, 10, t.surface);
+    CANVAS->fillScreen(t.surfaceContainerLowest);
+
+    // Carte gauche : controles (x = 8..80)
+    cardOutlined(8, 12, 72, 110, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setTextDatum(top_left);
+    CANVAS->setTextColor(t.primary);
+    CANVAS->drawString("TETRIS", 14, 18);
+    CANVAS->drawFastHLine(14, 30, 60, t.outlineVariant);
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("A / D", 14, 36);
+    CANVAS->drawString("Bouger", 14, 46);
+    CANVAS->drawString("W / ENT", 14, 60);
+    CANVAS->drawString("Tourner", 14, 70);
+    CANVAS->drawString("S : Vite", 14, 84);
+    CANVAS->drawString("SPC:Drop", 14, 96);
+    CANVAS->drawString("ESC:Quit", 14, 108);
+
+    // Plateau central (x = 86..154, y = 3..131)
+    cardOutlined(OX - 4, OY - 4, BOARD_W + 8, BOARD_H + 8,
+                 t.surfaceContainerLow, t.primary, Shape::CARD);
+    // Grille subtile
+    for (int y = 1; y < H8; y++)
+      CANVAS->drawFastHLine(OX, OY + y * CELL - 1, BOARD_W, t.surfaceContainer);
+
     for (int y = 0; y < H8; y++)
       for (int x = 0; x < W8; x++)
         if (_board[y][x]) cell(x, y, PCOLORS[_board[y][x] - 1]);
-    // fantome
+
+    // Piece fantome
     int gy = _py;
     while (!collides(_piece, _px, gy + 1)) gy++;
     for (int y = 0; y < 4; y++)
       for (int x = 0; x < 4; x++)
-        if (_piece[y][x] && gy + y < H8)
-          CANVAS->drawRoundRect(OX + (_px + x) * CELL, OY + (gy + y) * CELL, CELL - 1, CELL - 1, 1,
-                                mixColor(PCOLORS[_ptype], t.bg, 0.3f));
+        if (_piece[y][x] && gy + y >= 0 && gy + y < H8)
+          CANVAS->drawRoundRect(OX + (_px + x) * CELL, OY + (gy + y) * CELL,
+                                CELL - 1, CELL - 1, 1,
+                                mixColor(PCOLORS[_ptype], t.surfaceContainerLow, 0.45f));
+
+    // Piece active
     for (int y = 0; y < 4; y++)
       for (int x = 0; x < 4; x++)
-        if (_piece[y][x] && _py + y >= 0 && _py + y < H8) cell(_px + x, _py + y, PCOLORS[_ptype]);
-    // panneau lateral
-    int px = OX + W8 * CELL + 16;
-    CANVAS->setTextFont(&fonts::Font2);
+        if (_piece[y][x] && _py + y >= 0 && _py + y < H8)
+          cell(_px + x, _py + y, PCOLORS[_ptype]);
+
+    // Carte droite : stats (x = 160..232)
+    int rx = OX + BOARD_W + 10;
+    int rw = scrW() - rx - 8;
+    cardOutlined(rx, 12, rw, 110, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+    char b[16];
+    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setTextDatum(top_center);
+    int rcx = rx + rw / 2;
+
     CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("SCORE", rcx, 17);
+    snprintf(b, sizeof(b), "%d", _score);
+    CANVAS->setTextColor(t.primary);
+    CANVAS->drawString(b, rcx, 28);
+
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("LIGNES", rcx, 44);
+    snprintf(b, sizeof(b), "%d", _lines);
+    CANVAS->setTextColor(t.text);
+    CANVAS->drawString(b, rcx, 55);
+
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("NIVEAU", rcx, 70);
+    snprintf(b, sizeof(b), "%d", _level);
+    CANVAS->setTextColor(t.text);
+    CANVAS->drawString(b, rcx, 81);
+
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("SUIVANT", rcx, 95);
+    drawNextPiece(rx + (rw - 28) / 2, 105);
     CANVAS->setTextDatum(top_left);
-    CANVAS->drawString("SCORE", px, 10);
-    CANVAS->setTextFont(&fonts::FreeSans9pt7b);
-    CANVAS->setTextColor(t.text);
-    CANVAS->drawString(String(_score), px, 20);
-    CANVAS->setTextFont(&fonts::Font2);
-    CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("LIGNES", px, 42);
-    CANVAS->setTextColor(t.text);
-    CANVAS->drawString(String(_lines), px, 52);
-    CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("NIVEAU", px, 68);
-    CANVAS->setTextColor(t.text);
-    CANVAS->drawString(String(_level), px, 78);
-    CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("SUIVANT", px, 94);
-    drawNextPiece(px, 104);
-    // aide gauche
-    CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("G/D", 8, 30);
-    CANVAS->drawString("Haut=Rot.", 8, 42);
-    CANVAS->drawString("Bas=Rapide", 8, 54);
-    CANVAS->drawString("Espace=Drop", 8, 66);
-    CANVAS->drawString("Esc", 8, 78);
-    CANVAS->setTextDatum(top_left);
+
     if (_over) {
-      CANVAS->fillRoundRect(45, 48, 150, 44, 14, t.surfaceHigh);
+      CANVAS->fillRoundRect(42, 44, 156, 48, Shape::SHEET, t.surfaceContainerHighest);
+      CANVAS->drawRoundRect(42, 44, 156, 48, Shape::SHEET, t.danger);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.danger);
-      CANVAS->drawString("Game Over", scrW() / 2, 64);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->drawString("Game Over", scrW() / 2, 60);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
-      char b[40];
-      snprintf(b, sizeof(b), "Score %d — Entree", _score);
-      CANVAS->drawString(b, scrW() / 2, 80);
+      char gb[40];
+      snprintf(gb, sizeof(gb), "Score %d — ENT rejouer", _score);
+      CANVAS->drawString(gb, scrW() / 2, 78);
       CANVAS->setTextDatum(top_left);
     }
   }
 };
 
 const char* TetrisApp::SHAPES[7] = {
-  "....####........", // I : .... / #### / .... / ....
-  ".##..##.........", // O : .##. / .##. / .... / ....
-  ".##.##..........", // S : .##. / ##.. / .... / ....
-  "##...##.........", // Z : ##.. / .##. / .... / ....
-  "#...###.........", // J : #... / ###. / .... / ....
-  "...#.###........", // L : ...# / .### / .... / ....
-  ".#..###.........", // T : .#.. / ###. / .... / ....
+  "....####........",
+  ".##..##.........",
+  ".##.##..........",
+  "##...##.........",
+  "#...###.........",
+  "...#.###........",
+  ".#..###.........",
 };
-
-const uint32_t TetrisApp::PCOLORS[7] = {0x4FC3F7, 0xFFF176, 0x81C995, 0xF28B82, 0x8AB4F8, 0xFFAB91, 0xCE93D8};
+const uint32_t TetrisApp::PCOLORS[7] = {
+  0x4FC3F7, 0xFFF176, 0x81C995, 0xF28B82, 0x8AB4F8, 0xFFAB91, 0xCE93D8
+};
 
 AppBase* createTetrisApp() { return new TetrisApp(); }

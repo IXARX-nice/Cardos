@@ -3,6 +3,7 @@
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/system.h"
+#include "core/wavplayer.h"
 #include <vector>
 
 // Studio audio : dictaphone WAV (micro ES8311), piano/synthe (4 formes d'onde),
@@ -56,9 +57,7 @@ private:
   // --- lecture ---
   std::vector<FSEntry> _wavs;
   int _sel = 0, _scroll = 0;
-  uint8_t* _playBuf = nullptr;
-  size_t _playSize = 0;
-  bool _playing = false;
+  WavStreamer _wav;
 
   void reloadWavs() {
     _wavs.clear();
@@ -202,40 +201,21 @@ private:
 
   // ---------- Lecture ----------
   void stopPlayback() {
-    if (_playing) { M5Cardputer.Speaker.stop(5); _playing = false; }
-    if (_playBuf) { free(_playBuf); _playBuf = nullptr; _playSize = 0; }
+    _wav.stop();
   }
   void togglePlay() {
-    if (_playing) { stopPlayback(); return; }
+    if (_wav.isPlaying()) { stopPlayback(); return; }
     if (_wavs.empty()) return;
     String p = String(DIR_MUSIC) + "/" + _wavs[_sel].name;
-    File f = STO.defaultFs()->open(p.c_str());
-    if (!f) { toast("Fichier illisible"); return; }
-    size_t n = f.size();
-    _playBuf = (uint8_t*)malloc(n);
-    if (!_playBuf) { f.close(); toast("Fichier trop gros pour la RAM"); return; }
-    f.readBytes((char*)_playBuf, n);
-    f.close();
-    _playSize = n;
-    if (M5Cardputer.Speaker.playWav(_playBuf, _playSize, 1, 5, true)) {
-      _playing = true;
-      AudioFX::ok();
-    } else {
-      toast("WAV invalide");
-      free(_playBuf); _playBuf = nullptr;
-    }
+    if (_wav.open(STO.defaultFs(), p, 5)) AudioFX::ok();
+    else { toast(_wav.lastError()); AudioFX::err(); }
   }
   void updatePlay(const InputState& in) {
+    _wav.update();
     int n = (int)_wavs.size();
-    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::click(); }
-    if (in.pUp && _sel > 0) { _sel--; AudioFX::click(); }
+    if (in.pDown && _sel < n - 1) { _sel++; AudioFX::navTick(); }
+    if (in.pUp && _sel > 0) { _sel--; AudioFX::navTick(); }
     if (in.pEnter) togglePlay();
-    if (_playing && !M5Cardputer.Speaker.isPlaying(5)) {
-      _playing = false; // fin de piste : buffer libere au prochain toggle/onExit
-      // on garde le buffer tant que l'utilisateur reste sur ce fichier
-      if (_playBuf) { /* libere au toggle suivant via stopPlayback si _playing... */ }
-      free(_playBuf); _playBuf = nullptr; _playSize = 0;
-    }
   }
 
   void drawTabs() {
@@ -248,7 +228,7 @@ private:
     drawTabs();
     int y0 = CONTENT_Y + 21;
     if (_tab == 0) {
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_recording ? t.danger : t.text);
       CANVAS->setTextDatum(middle_center);
       if (_recording) {
@@ -260,7 +240,7 @@ private:
       } else {
         CANVAS->drawString("Dictaphone pret", scrW() / 2, 52);
       }
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("16 kHz mono -> " DIR_MUSIC, scrW() / 2, 70);
       CANVAS->drawString(_recording ? "Entree = arreter" : "Entree = enregistrer", scrW() / 2, 84);
@@ -270,7 +250,7 @@ private:
       progressBar(20, 98, scrW() - 40, 8, frac, _recording ? t.danger : t.surfaceHigh);
     } else if (_tab == 1) {
       static const char* waveNames[4] = {"Sine", "Square", "Saw", "Noise"};
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
       char buf[48];
@@ -279,7 +259,7 @@ private:
       // Touches piano dessinees
       static const char* KEYS = "awsedftgyhujkolp;'";
       int kw = 12, x = 8, y = y0 + 18;
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       for (int i = 0; i < 18 && x + kw < scrW() - 6; i++, x += kw + 1) {
         int sm = i % 12;
         bool black = (sm == 1 || sm == 3 || sm == 6 || sm == 8 || sm == 10);
@@ -294,7 +274,7 @@ private:
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("Jouez avec a w s e d f... Gauche/Droite = octave", 8, y + 46);
     } else if (_tab == 2) {
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(top_left);
       CANVAS->drawString(_patternRun ? "Pattern 16 pas @120BPM en cours..." : "Entree = lancer le pattern", 8, y0 + 2);
@@ -319,10 +299,13 @@ private:
       for (auto& w : _wavs) labels.push_back(w.name + "  " + STO.fmtSize(w.size));
       if (labels.empty()) labels.push_back("(aucun .wav dans " DIR_MUSIC ")");
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
-      CANVAS->setTextFont(&fonts::Font2);
-      CANVAS->setTextColor(_playing ? t.ok : t.sub);
+      CANVAS->setFont(&fonts::Font2);
+      if (_wav.isPlaying()) {
+        progressBar(6, scrH() - 19, scrW() - 12, 4, _wav.progress(), t.primary);
+      }
+      CANVAS->setTextColor(_wav.isPlaying() ? t.ok : t.sub);
       CANVAS->setTextDatum(bottom_left);
-      CANVAS->drawString(_playing ? "Lecture en cours... Entree=Stop" : "Entree=Lire/Arreter", 6, scrH() - 2);
+      CANVAS->drawString(_wav.isPlaying() ? "Streaming I2S — ENT:Stop" : "ENT:Lire (streaming RAM 4Ko)", 6, scrH() - 2);
       CANVAS->setTextDatum(top_left);
     }
     (void)y0;

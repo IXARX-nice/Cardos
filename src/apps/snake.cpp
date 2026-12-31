@@ -130,13 +130,13 @@ private:
       }
     }
     for (auto& p : _parts) CANVAS->fillCircle((int)p.x, (int)p.y, 1, p.col);
-    CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+    CANVAS->setFont(&fonts::FreeSans9pt7b);
     CANVAS->setTextColor(t.text);
     CANVAS->setTextDatum(top_left);
     char buf[32];
     snprintf(buf, sizeof(buf), "Score %d", _score);
     CANVAS->drawString(buf, 8, 4);
-    CANVAS->setTextFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_right);
     CANVAS->drawString("Esc=Quitter", scrW() - 8, 6);
@@ -144,10 +144,10 @@ private:
     if (_over) {
       CANVAS->fillRoundRect(45, 48, 150, 44, 14, t.surfaceHigh);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->setTextFont(&fonts::FreeSans9pt7b);
+      CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.danger);
       CANVAS->drawString("Partie terminee", scrW() / 2, 64);
-      CANVAS->setTextFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       char b2[40];
       snprintf(b2, sizeof(b2), "Score: %d — Entree pour rejouer", _score);
