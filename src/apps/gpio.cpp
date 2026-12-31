@@ -3,7 +3,6 @@
 #include "core/audio.h"
 #include "core/system.h"
 #include "config.h"
-#include <Wire.h>
 #include <vector>
 
 // Moniteur hardware : scan I2C du port Grove (G1/G2), lectures analogiques en
@@ -50,10 +49,10 @@ private:
   uint32_t _rxCount = 0;
 
   void doI2cScan() {
+    // I2C_Class M5Unified : pas d'API Wire.type beginTransmission ; scanID() est dedie.
     _i2cAddrs.clear();
     for (uint8_t a = 0x03; a < 0x78; a++) {
-      M5Cardputer.Ex_I2C.beginTransmission(a);
-      if (M5Cardputer.Ex_I2C.endTransmission() == 0) _i2cAddrs.push_back(a);
+      if (M5Cardputer.Ex_I2C.scanID(a, 100000)) _i2cAddrs.push_back(a);
     }
     toast(String(_i2cAddrs.size()) + " peripherique(s) I2C");
   }
