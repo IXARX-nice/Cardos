@@ -7,6 +7,7 @@
 AppRegistry REGISTRY;
 
 static const char* HIDDEN_FILE = DIR_SYSTEM "/hidden_apps.txt";
+static const char* ORDER_FILE  = DIR_SYSTEM "/app_order.txt";
 
 void AppRegistry::loadHidden() {
   _hiddenIds.clear();
@@ -22,6 +23,83 @@ void AppRegistry::loadHidden() {
     if (line.length() > 0) _hiddenIds.push_back(line);
     start = nl + 1;
   }
+}
+
+void AppRegistry::loadOrder() {
+  _orderIds.clear();
+  fs::FS* fs = STO.defaultFs();
+  if (!fs) return;
+  String raw = STO.readFile(fs, ORDER_FILE, 4096);
+  int start = 0;
+  while (start < (int)raw.length()) {
+    int nl = raw.indexOf('\n', start);
+    if (nl < 0) nl = (int)raw.length();
+    String line = raw.substring(start, nl);
+    line.trim();
+    if (line.length() > 0) _orderIds.push_back(line);
+    start = nl + 1;
+  }
+}
+
+void AppRegistry::saveOrder() {
+  fs::FS* fs = STO.defaultFs();
+  if (!fs) return;
+  String out;
+  for (size_t i = 0; i < _all.size(); i++) {
+    out += _all[i].manifest.id.c_str();
+    out += '\n';
+  }
+  STO.writeFile(fs, ORDER_FILE, out);
+}
+
+void AppRegistry::applyOrder() {
+  if (_orderIds.empty()) return;
+  std::vector<RegisteredApp> ordered;
+  ordered.reserve(_all.size());
+  std::vector<bool> used(_all.size(), false);
+  for (size_t o = 0; o < _orderIds.size(); o++) {
+    for (size_t i = 0; i < _all.size(); i++) {
+      if (!used[i] && String(_all[i].manifest.id.c_str()) == _orderIds[o]) {
+        ordered.push_back(_all[i]);
+        used[i] = true;
+        break;
+      }
+    }
+  }
+  for (size_t i = 0; i < _all.size(); i++) {
+    if (!used[i]) ordered.push_back(_all[i]);
+  }
+  _all = ordered;
+}
+
+bool AppRegistry::moveVisibleApp(int fromIdx, int toIdx) {
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= (int)_visible.size() || toIdx >= (int)_visible.size())
+    return false;
+  if (fromIdx == toIdx) return true;
+  String fromId = _visible[(size_t)fromIdx].manifest.id.c_str();
+  String toId = _visible[(size_t)toIdx].manifest.id.c_str();
+  int aFrom = -1, aTo = -1;
+  for (int i = 0; i < (int)_all.size(); i++) {
+    String cur = _all[(size_t)i].manifest.id.c_str();
+    if (cur == fromId) aFrom = i;
+    if (cur == toId) aTo = i;
+  }
+  if (aFrom < 0 || aTo < 0) return false;
+  RegisteredApp moved = _all[(size_t)aFrom];
+  _all.erase(_all.begin() + aFrom);
+  _all.insert(_all.begin() + aTo, moved);
+  _orderIds.clear();
+  for (size_t i = 0; i < _all.size(); i++) _orderIds.push_back(String(_all[i].manifest.id.c_str()));
+  saveOrder();
+  rebuildVisible();
+  return true;
+}
+
+void AppRegistry::resetOrder() {
+  _orderIds.clear();
+  fs::FS* fs = STO.defaultFs();
+  if (fs) STO.removePath(fs, ORDER_FILE);
+  begin();
 }
 
 void AppRegistry::saveHidden() {
@@ -128,6 +206,7 @@ void AppRegistry::begin() {
   for (auto& a : _all) syncNativeManifest(a);
 
   loadHidden();
+  loadOrder();
   reload();
 }
 
@@ -178,6 +257,7 @@ void AppRegistry::reload() {
   }
   _all = natives;
   scanScriptApps();
+  applyOrder();
   rebuildVisible();
 }
 

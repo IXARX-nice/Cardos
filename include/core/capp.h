@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string>
 #include <vector>
+#include <memory>
 
 // =============================================================================
 // CardOS ADV — Format de paquet .capp (archive ZIP standard STORE / DEFLATE)
@@ -582,16 +583,24 @@ inline bool inflateBlocks(const uint8_t* src, size_t srcLen,
         dst.push_back(x);
       }
     } else if (btype == 1 || btype == 2) {
-      HuffTable litTab, distTab;
+      // Heap-allocate Huffman tables to avoid ESP32-S3 8 KB loopTask stack overflow
+      struct InflateScratch {
+        HuffTable litTab;
+        HuffTable distTab;
+        HuffTable codeTab;
+        int lengths[320];
+      };
+      std::unique_ptr<InflateScratch> sc(new InflateScratch());
+      if (!sc) return false;
       if (btype == 1) {
-        int lLen[288];
-        for (int i = 0; i <= 143; i++) lLen[i] = 8;
-        for (int i = 144; i <= 255; i++) lLen[i] = 9;
-        for (int i = 256; i <= 279; i++) lLen[i] = 7;
-        for (int i = 280; i <= 287; i++) lLen[i] = 8;
+        memset(sc->lengths, 0, sizeof(sc->lengths));
+        for (int i = 0; i <= 143; i++) sc->lengths[i] = 8;
+        for (int i = 144; i <= 255; i++) sc->lengths[i] = 9;
+        for (int i = 256; i <= 279; i++) sc->lengths[i] = 7;
+        for (int i = 280; i <= 287; i++) sc->lengths[i] = 8;
         int dLen[30];
         for (int i = 0; i < 30; i++) dLen[i] = 5;
-        if (!litTab.build(lLen, 288) || !distTab.build(dLen, 30)) return false;
+        if (!sc->litTab.build(sc->lengths, 288) || !sc->distTab.build(dLen, 30)) return false;
       } else {
         int nlen = (int)br.readBits(5) + 257;
         int ndist = (int)br.readBits(5) + 1;
@@ -603,22 +612,20 @@ inline bool inflateBlocks(const uint8_t* src, size_t srcLen,
           if (v == 0xFFFFFFFFu) return false;
           cLen[CLORDER[i]] = (int)v;
         }
-        HuffTable codeTab;
-        if (!codeTab.build(cLen, 19)) return false;
-        int lengths[320];
-        memset(lengths, 0, sizeof(lengths));
+        if (!sc->codeTab.build(cLen, 19)) return false;
+        memset(sc->lengths, 0, sizeof(sc->lengths));
         int idx = 0;
         while (idx < nlen + ndist) {
-          int sym = codeTab.decode(br);
+          int sym = sc->codeTab.decode(br);
           if (sym < 0) return false;
           if (sym < 16) {
-            lengths[idx++] = sym;
+            sc->lengths[idx++] = sym;
           } else {
             int val = 0;
             int rep = 0;
             if (sym == 16) {
               if (idx == 0) return false;
-              val = lengths[idx - 1];
+              val = sc->lengths[idx - 1];
               rep = 3 + (int)br.readBits(2);
             } else if (sym == 17) {
               val = 0;
@@ -628,14 +635,14 @@ inline bool inflateBlocks(const uint8_t* src, size_t srcLen,
               rep = 11 + (int)br.readBits(7);
             }
             if (idx + rep > nlen + ndist) return false;
-            for (int r = 0; r < rep; r++) lengths[idx++] = val;
+            for (int r = 0; r < rep; r++) sc->lengths[idx++] = val;
           }
         }
-        if (!litTab.build(lengths, nlen) || !distTab.build(lengths + nlen, ndist)) return false;
+        if (!sc->litTab.build(sc->lengths, nlen) || !sc->distTab.build(sc->lengths + nlen, ndist)) return false;
       }
 
       while (true) {
-        int sym = litTab.decode(br);
+        int sym = sc->litTab.decode(br);
         if (sym < 0) return false;
         if (sym < 256) {
           if (dst.size() >= maxOut) return false;
@@ -649,7 +656,7 @@ inline bool inflateBlocks(const uint8_t* src, size_t srcLen,
           if (ex == 0xFFFFFFFFu) return false;
           size_t mlen = (size_t)LBASE[lIdx] + (size_t)ex;
 
-          int dSym = distTab.decode(br);
+          int dSym = sc->distTab.decode(br);
           if (dSym < 0 || dSym >= 30) return false;
           uint32_t dex = br.readBits(DEXTRA[dSym]);
           if (dex == 0xFFFFFFFFu) return false;
@@ -752,6 +759,7 @@ inline bool unpackCappBuffer(const uint8_t* zipData, size_t zipLen,
     if (method == 0) {
       ze.bytes.assign(zipData + dataOff, zipData + dataOff + compSz);
     } else if (method == 8) {
+      if (rawSz > 0) ze.bytes.reserve(rawSz);
       if (!Deflate::inflateBlocks(zipData + dataOff, compSz, ze.bytes, maxFileBytes)) {
         outErr = "Decompression DEFLATE echouee";
         return false;

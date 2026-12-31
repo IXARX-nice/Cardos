@@ -3,6 +3,7 @@
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/ui.h"
+#include "core/wifi_mgr.h"
 #include "config.h"
 #include <Preferences.h>
 #include <WiFi.h>
@@ -134,15 +135,8 @@ void CardSystem::updateDim() {
 }
 
 void CardSystem::setWifi(bool on) {
-  s.wifiOn = on;
-  if (on) {
-    WiFi.persistent(false);
-    WiFi.mode(WIFI_STA);
-  } else {
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
-    _bootWifiState = 2; // stop tentative boot
-  }
+  WIFI_MGR.setEnabled(on);
+  _bootWifiState = on ? 1 : 2;
 }
 
 void CardSystem::setBt(bool on) {
@@ -150,44 +144,11 @@ void CardSystem::setBt(bool on) {
 }
 
 void CardSystem::startBootWifi() {
-  if (!s.wifiAutoBoot) return;
-  setWifi(true);
-  fs::FS* fs = STO.defaultFs();
-  if (!fs) { _bootWifiState = 2; return; }
-  String data = STO.readFile(fs, String(DIR_SYSTEM) + "/wifi.txt", 4096);
-  if (data.length() == 0) { _bootWifiState = 2; return; }
-  // Prend le dernier identifiant valide enregistre
-  String ssid, pass;
-  int i = 0;
-  while (i < (int)data.length()) {
-    int nl = data.indexOf('\n', i);
-    String line = (nl < 0) ? data.substring(i) : data.substring(i, nl);
-    line.trim();
-    int tab = line.indexOf('\t');
-    if (tab > 0) {
-      ssid = line.substring(0, tab);
-      pass = line.substring(tab + 1);
-    }
-    if (nl < 0) break;
-    i = nl + 1;
-  }
-  if (ssid.length() == 0) { _bootWifiState = 2; return; }
-  WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr);
-  _bootWifiState = 1;
-  _bootWifiStartMs = millis();
+  WIFI_MGR.begin();
 }
 
 void CardSystem::tickBootWifi() {
-  if (_bootWifiState != 1) return;
-  if (WiFi.status() == WL_CONNECTED) {
-    _bootWifiState = 2;
-    configTime(3600, 0, "pool.ntp.org", "time.google.com", "fr.pool.ntp.org");
-    toast("Wi-Fi: " + WiFi.SSID(), 1800);
-    return;
-  }
-  if (millis() - _bootWifiStartMs > 15000) {
-    _bootWifiState = 2;
-  }
+  WIFI_MGR.tick();
 }
 
 void CardSystem::tickTimers() {

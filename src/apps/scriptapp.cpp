@@ -239,17 +239,18 @@ public:
     } else {
       fs::FS* fs = STO.defaultFs();
       if (!fs) { _loadErr = "Stockage indisponible"; return; }
+      if (_manifest.entry.empty()) { _loadErr = "Point d'entree absent"; return; }
+      if (ESP.getFreeHeap() < 28000) { _loadErr = "Memoire insuffisante"; return; }
       String path = _appDir + "/" + String(_manifest.entry.c_str());
-      String raw = STO.readFile(fs, path, 32768);
+      String raw = STO.readFile(fs, path, 24576);
       if (raw.length() == 0) {
         _loadErr = "Script vide ou introuvable";
         return;
       }
-      src = raw.c_str();
+      src.assign(raw.c_str(), raw.length());
+      raw = "";
     }
-    if (_engine.load(src, &_host)) {
-      if (_engine.hasHook("on_start")) _engine.callHook("on_start");
-    }
+    _engine.load(src, &_host); // Engine::load() appelle deja on_start() si present
   }
 
   void onExit() override {

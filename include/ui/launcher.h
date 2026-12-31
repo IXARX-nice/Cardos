@@ -3,8 +3,8 @@
 #include "core/anim.h"
 
 // Launcher hybride Material You + Bruce : grille 4x2, pagination et focus animes.
-// Lit dynamiquement REGISTRY.visibleApps() pour prendre en compte les installations,
-// suppressions et masquages d'apps .capp sans redemarrage.
+// Supporte le mode "Disposer" (m/Opt ou via G0) pour reordonner les tuiles
+// et sauvegarder automatiquement l'ordre dans /cardos/system/app_order.txt.
 class Launcher {
 public:
   Launcher() = default;
@@ -12,10 +12,14 @@ public:
   int update(const InputState& in);
   void draw();
   void reset();
-  void onFocus(); // re-synchronise les animations au retour depuis une app
+  void onFocus();
+  void setReorderMode(bool on);
+  bool isReorderMode() const { return _reorder; }
 private:
   int _sel = 0;
   int _page = 0;
+  bool _reorder = false;
+  bool _grabbed = false;
   bool _animInit = false;
   SpringFloat _pageSpring;
   SpringFloat _focusX;

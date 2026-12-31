@@ -214,3 +214,11 @@ Copiez `mon-compteur-1.0.0.capp` dans `SD:/cardos/download/`, ouvrez **Installer
 - **Stockage privé** (`data/`) : `read(file)`, `write(file, data)`, `exists(file)`
 - **Système** : `toast(msg)`, `time_str()`, `date_str()`, `battery()`, `millis()`, `rand(lo, hi)`, `exit()`
 - **Réseau** (si `"wifi"` déclaré) : `wifi_ok()`, `http_get(url)`
+
+---
+
+## 🔄 Nouveautés v1.3.0
+- **Correction du redémarrage `.capp`** : tables Huffman DEFLATE déplacées sur le tas (plus de débordement de pile `loopTask`), pile portée à `16 Ko`, et suppression du double appel `on_start()`.
+- **Wi-Fi repensé (`WIFI_MGR`)** : 3 onglets (**Réseaux**, **Connus**, **Statut**), scan asynchrone dédupliqué avec barres de signal, reconnexion automatique en arrière-plan avec backoff (5 s → 30 s) et oubli de réseau.
+- **Arrière-plan & Gestionnaire de tâches intégré (menu rapide G0)** : faites défiler G0 vers le bas (ou `Tab`) pour voir la RAM libre, reprendre ou fermer les apps en arrière-plan (jusqu'à 3 apps légères vivantes avec garde-fou mémoire `55 Ko`) et contrôler les services système (Wi-Fi, Minuteur, Pomodoro, Alarme, Auto-dim).
+- **Disposition personnalisable du launcher** : appuyez sur **`m` / Opt** sur le launcher (ou **Disposer apps** dans G0), saisissez une icône avec `ENT`, déplacez-la avec les flèches / `WASD`, puis validez avec `ESC` (sauvegardé dans `/cardos/system/app_order.txt`).

@@ -1,143 +1,95 @@
 #include "ui/quickmenu.h"
 #include "core/ui.h"
 #include "core/system.h"
+#include "core/wifi_mgr.h"
 #include "core/audio.h"
-#include "core/storage.h"
-#include <WiFi.h>
+#include "core/theme.h"
 #include <stdio.h>
-
-// =============================================================================
-// QuickMenu G0 style Android Quick Settings :
-// - En-tete compact (CTRL G0 + BAT / RAM)
-// - 2 barres compactes reglables (< >) : Luminosite et Volume
-// - Grille 5x2 de tuiles arrondies avec icone vectorielle + petit nom dessous
-// - Zero allocation heap dans draw(), navigation instantanee sans latence
-// =============================================================================
 
 static constexpr int TILE_COLS = 5;
 static constexpr int TILE_ROWS = 2;
 static constexpr int TILE_START = 2;
-static constexpr int TOTAL_ITEMS = 12; // 0=Bright, 1=Vol, 2..11=tuiles
+static constexpr int TILE_COUNT = TILE_COLS * TILE_ROWS;
+static constexpr int TOTAL_ITEMS = TILE_START + TILE_COUNT;
 
-static const char* TILE_LABELS[10] = {
+static const char* const TILE_LABELS[TILE_COUNT] = {
   "Wi-Fi", "BT", "Son", "Torche", "Verrou",
-  "Capture", "Accueil", "Veille", "Reboot", "Dim"
+  "Capture", "Reduire", "Veille", "Reboot", "Dim"
 };
 
-void QuickMenu::open() {
-  active = true;
-  _slide.open();
-  resetInputEdges();
-  AudioFX::ok();
-}
-
-void QuickMenu::close() {
-  if (!active && !_slide.isOpen()) return;
-  active = false;
-  _slide.close();
-  resetInputEdges();
-}
-
-void QuickMenu::snapClosed() {
-  active = false;
-  _slide.snapClosed();
-  resetInputEdges();
-}
-
-void QuickMenu::toggle() {
-  if (active) {
-    close();
-    AudioFX::back();
-  } else {
-    open();
+static uint8_t nextDimValue(uint8_t cur) {
+  static const uint8_t vals[6] = {0, 10, 15, 20, 25, 30};
+  for (int i = 0; i < 6; i++) {
+    if (vals[i] == cur) return vals[(i + 1) % 6];
   }
+  return 15;
 }
 
-void QuickMenu::tickAnim(float dt) {
-  _slide.update(dt);
-}
-
-static bool isTileOn(int tileIdx) {
-  switch (tileIdx) {
-    case 0: return SYS.s.wifiOn || (WiFi.status() == WL_CONNECTED);
+static bool isTileOn(int ti) {
+  switch (ti) {
+    case 0: return WIFI_MGR.isEnabled();
     case 1: return SYS.s.btOn;
-    case 2: return !SYS.s.silent; // "Son" actif quand non-muet
+    case 2: return !SYS.s.silent;
     case 3: return SYS.s.torch;
     case 4: return SYS.s.kbdLock;
-    case 5: return STO.sdOk;
     case 9: return SYS.s.dimTimeoutSec > 0;
     default: return false;
   }
 }
 
-static uint8_t nextDimValue(uint8_t cur) {
-  if (cur == 0) return 10;
-  if (cur <= 10) return 15;
-  if (cur <= 15) return 20;
-  if (cur <= 20) return 25;
-  if (cur <= 25) return 30;
-  return 0;
-}
-
-static void drawTileIcon(int idx, int cx, int cy, uint32_t col) {
-  switch (idx) {
+static void drawTileIcon(int ti, int cx, int cy, uint32_t col) {
+  switch (ti) {
     case 0: // Wi-Fi
-      CANVAS->fillCircle(cx, cy + 5, 1, col);
-      CANVAS->drawArc(cx, cy + 5, 3, 4, 225.f, 315.f, col);
-      CANVAS->drawArc(cx, cy + 5, 6, 7, 225.f, 315.f, col);
+      CANVAS->fillCircle(cx, cy + 4, 1, col);
+      CANVAS->drawArc(cx, cy + 4, 4, 5, 225.f, 315.f, col);
+      CANVAS->drawArc(cx, cy + 4, 7, 8, 220.f, 320.f, col);
       break;
-    case 1: // Bluetooth (rune)
-      CANVAS->drawFastVLine(cx, cy - 5, 11, col);
+    case 1: // Bluetooth
+      CANVAS->drawLine(cx, cy - 5, cx, cy + 5, col);
       CANVAS->drawLine(cx, cy - 5, cx + 4, cy - 2, col);
       CANVAS->drawLine(cx + 4, cy - 2, cx - 3, cy + 3, col);
       CANVAS->drawLine(cx, cy + 5, cx + 4, cy + 2, col);
       CANVAS->drawLine(cx + 4, cy + 2, cx - 3, cy - 3, col);
       break;
     case 2: // Son / Muet
-      CANVAS->fillRect(cx - 5, cy - 2, 3, 5, col);
-      CANVAS->fillTriangle(cx - 2, cy - 2, cx - 2, cy + 3, cx + 2, cy - 5, col);
-      CANVAS->fillTriangle(cx - 2, cy + 2, cx + 2, cy - 5, cx + 2, cy + 5, col);
+      CANVAS->fillRect(cx - 5, cy - 2, 3, 4, col);
+      CANVAS->fillTriangle(cx - 2, cy - 2, cx + 2, cy - 5, cx + 2, cy + 5, col);
+      CANVAS->fillTriangle(cx - 2, cy - 2, cx - 2, cy + 2, cx + 2, cy + 5, col);
       if (!SYS.s.silent) {
-        CANVAS->drawArc(cx + 2, cy, 3, 4, 310.f, 410.f, col);
+        CANVAS->drawArc(cx + 2, cy, 3, 4, 305.f, 55.f, col);
       } else {
-        CANVAS->drawLine(cx + 4, cy - 3, cx + 8, cy + 3, col);
-        CANVAS->drawLine(cx + 8, cy - 3, cx + 4, cy + 3, col);
+        CANVAS->drawLine(cx + 4, cy - 3, cx + 7, cy + 3, col);
+        CANVAS->drawLine(cx + 7, cy - 3, cx + 4, cy + 3, col);
       }
       break;
-    case 3: // Torche (ampoule/soleil)
-      CANVAS->fillCircle(cx, cy - 1, 3, col);
-      CANVAS->drawFastVLine(cx, cy - 7, 2, col);
-      CANVAS->drawFastVLine(cx, cy + 4, 2, col);
-      CANVAS->drawFastHLine(cx - 6, cy - 1, 2, col);
-      CANVAS->drawFastHLine(cx + 5, cy - 1, 2, col);
-      CANVAS->drawLine(cx - 4, cy - 5, cx - 3, cy - 4, col);
-      CANVAS->drawLine(cx + 4, cy - 5, cx + 3, cy - 4, col);
+    case 3: // Torche
+      CANVAS->fillCircle(cx, cy, 3, col);
+      CANVAS->drawLine(cx, cy - 6, cx, cy - 4, col);
+      CANVAS->drawLine(cx, cy + 4, cx, cy + 6, col);
+      CANVAS->drawLine(cx - 6, cy, cx - 4, cy, col);
+      CANVAS->drawLine(cx + 4, cy, cx + 6, cy, col);
       break;
-    case 4: // Verrou (cadenas)
-      CANVAS->drawArc(cx, cy - 2, 2, 3, 180.f, 360.f, col);
-      CANVAS->fillRoundRect(cx - 4, cy - 1, 9, 7, 2, col);
+    case 4: // Verrou
+      CANVAS->drawArc(cx, cy - 2, 3, 4, 180.f, 360.f, col);
+      CANVAS->fillRoundRect(cx - 4, cy - 2, 8, 7, 2, col);
       break;
-    case 5: // Capture (appareil photo)
-      CANVAS->drawRoundRect(cx - 6, cy - 3, 13, 9, 2, col);
-      CANVAS->fillRect(cx - 2, cy - 5, 5, 2, col);
-      CANVAS->drawCircle(cx, cy + 1, 2, col);
+    case 5: // Capture
+      CANVAS->drawRoundRect(cx - 6, cy - 4, 12, 8, 2, col);
+      CANVAS->drawCircle(cx, cy, 2, col);
+      CANVAS->fillRect(cx - 3, cy - 6, 4, 2, col);
       break;
-    case 6: // Accueil (maison)
-      CANVAS->drawLine(cx, cy - 5, cx - 6, cy, col);
-      CANVAS->drawLine(cx, cy - 5, cx + 6, cy, col);
-      CANVAS->drawRect(cx - 4, cy, 9, 6, col);
-      CANVAS->fillRect(cx - 1, cy + 2, 3, 4, col);
+    case 6: // Reduire (accueil en gardant l'app en BG)
+      CANVAS->drawRect(cx - 5, cy - 4, 10, 8, col);
+      CANVAS->fillRect(cx - 3, cy + 1, 6, 2, col);
       break;
     case 7: // Veille (lune)
       CANVAS->fillCircle(cx - 1, cy, 5, col);
-      CANVAS->fillCircle(cx + 2, cy - 2, 4,
-                         isTileOn(7) ? th().primary : th().surfaceContainerHighest);
       break;
-    case 8: // Reboot (fleche circulaire)
+    case 8: // Reboot
       CANVAS->drawArc(cx, cy, 4, 5, 45.f, 315.f, col);
       CANVAS->fillTriangle(cx + 2, cy - 6, cx + 6, cy - 3, cx + 1, cy - 2, col);
       break;
-    case 9: // Dim (auto-extinction ecran)
+    case 9: // Dim
       CANVAS->drawCircle(cx, cy, 5, col);
       CANVAS->fillCircle(cx, cy, 2, col);
       break;
@@ -145,15 +97,169 @@ static void drawTileIcon(int idx, int cx, int cy, uint32_t col) {
   }
 }
 
+void QuickMenu::ensureAnimInit() {
+  if (_animInit) return;
+  _secSpring.stiffness = 340.f;
+  _secSpring.damping = 30.f;
+  _secSpring.snap(0.f);
+  _animInit = true;
+}
+
+void QuickMenu::open() {
+  ensureAnimInit();
+  active = true;
+  selectedTaskIdx = -1;
+  _section = 0;
+  _taskSel = 0;
+  _taskScroll = 0;
+  _secSpring.snap(0.f);
+  TASKS.collectServices(_services);
+  _slide.open();
+}
+
+void QuickMenu::close() {
+  active = false;
+  _slide.close();
+}
+
+void QuickMenu::snapClosed() {
+  active = false;
+  _slide.snapClosed();
+}
+
+void QuickMenu::toggle() {
+  if (active) close();
+  else open();
+}
+
+void QuickMenu::tickAnim(float dt) {
+  ensureAnimInit();
+  _slide.update(dt);
+  _secSpring.setTarget((float)_section);
+  _secSpring.update(dt);
+}
+
+// Nombre d'entrees dans la section 1 (Taches & Services) :
+// 0 = [Disposer apps], 1 = [Tout fermer],
+// 2.. = apps (active + background), puis services systeme
+int QuickMenu::section1Count() const {
+  int bg = (int)TASKS.tasks().size();
+  int act = TASKS.hasActive() ? 1 : 0;
+  return 2 + act + bg + (int)_services.size();
+}
+
 QuickAction QuickMenu::update(const InputState& in) {
   tickAnim(in.dt);
   if (!active) return QuickAction::None;
 
-  // Navigation 2D intuitive : ligne 0 = slider lum (0) / vol (1), lignes 1-2 = grille 5x2
+  TASKS.collectServices(_services);
+
+  // Bascule rapide entre section Rapide (0) et Taches & Services (1)
+  if (in.pTab || in.pShiftTab) {
+    _section = (_section == 0) ? 1 : 0;
+    AudioFX::tabSwitch();
+    return QuickAction::None;
+  }
+
+  if (in.pEsc) {
+    close();
+    AudioFX::back();
+    return QuickAction::None;
+  }
+
+  // --- Section 1 : Gestionnaire de taches integre ---
+  if (_section == 1) {
+    int n = section1Count();
+    if (_taskSel >= n) _taskSel = n > 0 ? n - 1 : 0;
+    if (in.pUp) {
+      if (_taskSel == 0) {
+        _section = 0;
+        _sel = TILE_START + TILE_COLS; // remonte sur la rangee basse des tuiles
+        AudioFX::tabSwitch();
+      } else {
+        _taskSel--;
+        AudioFX::navTick();
+      }
+      return QuickAction::None;
+    }
+    if (in.pDown) {
+      if (_taskSel + 1 < n) {
+        _taskSel++;
+        AudioFX::navTick();
+      }
+      return QuickAction::None;
+    }
+
+    int actCount = TASKS.hasActive() ? 1 : 0;
+    int bgCount = (int)TASKS.tasks().size();
+
+    if (in.pLeft && _taskSel == 1) { _taskSel = 0; AudioFX::navTick(); return QuickAction::None; }
+    if (in.pRight && _taskSel == 0) { _taskSel = 1; AudioFX::navTick(); return QuickAction::None; }
+
+    // Supprimer / fermer une tache avec Del ou 'x'
+    if (in.pDel || in.pressed('x')) {
+      if (actCount && _taskSel == 2) {
+        TASKS.closeCurrent();
+        toast("App fermee", 1100);
+        AudioFX::back();
+      } else {
+        int bi = _taskSel - (2 + actCount);
+        if (bi >= 0 && bi < bgCount) {
+          TASKS.killTask((size_t)bi);
+          toast("Tache fermee (RAM liberee)", 1200);
+          AudioFX::back();
+        }
+      }
+      return QuickAction::None;
+    }
+
+    if (in.pEnter || in.pSpace) {
+      if (_taskSel == 0) {
+        AudioFX::ok();
+        close();
+        return QuickAction::ReorderApps;
+      }
+      if (_taskSel == 1) {
+        TASKS.closeAll();
+        toast("Toutes les apps fermees", 1300);
+        AudioFX::back();
+        return QuickAction::None;
+      }
+      if (actCount && _taskSel == 2) {
+        // Deja au premier plan -> ferme juste G0
+        close();
+        AudioFX::ok();
+        return QuickAction::None;
+      }
+      int bi = _taskSel - (2 + actCount);
+      if (bi >= 0 && bi < bgCount) {
+        selectedTaskIdx = bi;
+        AudioFX::ok();
+        close();
+        return QuickAction::ResumeTask;
+      }
+      int si = _taskSel - (2 + actCount + bgCount);
+      if (si >= 0 && si < (int)_services.size()) {
+        TASKS.toggleOrStopService(_services[(size_t)si].id);
+        TASKS.collectServices(_services);
+      }
+    }
+    return QuickAction::None;
+  }
+
+  // --- Section 0 : Sliders LUM/VOL + Grille 5x2 Android ---
   if (in.pDown) {
     if (_sel == 0) _sel = TILE_START + 1;
     else if (_sel == 1) _sel = TILE_START + 3;
     else if (_sel >= TILE_START && _sel < TILE_START + TILE_COLS) _sel += TILE_COLS;
+    else if (_sel >= TILE_START + TILE_COLS) {
+      // Descend dans le Gestionnaire de taches integre !
+      _section = 1;
+      _taskSel = 0;
+      _taskScroll = 0;
+      AudioFX::tabSwitch();
+      return QuickAction::None;
+    }
     AudioFX::navTick();
   }
   if (in.pUp) {
@@ -164,12 +270,10 @@ QuickAction QuickMenu::update(const InputState& in) {
   }
   if (in.pLeft) {
     if (_sel == 0) {
-      int v = max(10, (int)SYS.s.brightness - 16);
-      SYS.setBrightness((uint8_t)v);
+      SYS.setBrightness((uint8_t)max(10, (int)SYS.s.brightness - 16));
       AudioFX::navTick();
     } else if (_sel == 1) {
-      int v = max(0, (int)SYS.s.volume - 16);
-      SYS.setVolume((uint8_t)v);
+      SYS.setVolume((uint8_t)max(0, (int)SYS.s.volume - 16));
       AudioFX::navTick();
     } else if (_sel > TILE_START) {
       _sel--;
@@ -178,21 +282,15 @@ QuickAction QuickMenu::update(const InputState& in) {
   }
   if (in.pRight) {
     if (_sel == 0) {
-      int v = min(255, (int)SYS.s.brightness + 16);
-      SYS.setBrightness((uint8_t)v);
+      SYS.setBrightness((uint8_t)min(255, (int)SYS.s.brightness + 16));
       AudioFX::navTick();
     } else if (_sel == 1) {
-      int v = min(255, (int)SYS.s.volume + 16);
-      SYS.setVolume((uint8_t)v);
+      SYS.setVolume((uint8_t)min(255, (int)SYS.s.volume + 16));
       AudioFX::navTick();
     } else if (_sel < TOTAL_ITEMS - 1) {
       _sel++;
       AudioFX::navTick();
     }
-  }
-  if (in.pTab) {
-    _sel = (_sel < TILE_START) ? TILE_START : 0;
-    AudioFX::tabSwitch();
   }
 
   if (in.pEnter || in.pSpace) {
@@ -210,8 +308,8 @@ QuickAction QuickMenu::update(const InputState& in) {
       int tile = _sel - TILE_START;
       switch (tile) {
         case 0:
-          SYS.setWifi(!SYS.s.wifiOn);
-          toast(SYS.s.wifiOn ? "Wi-Fi active" : "Wi-Fi desactive", 1200);
+          WIFI_MGR.setEnabled(!WIFI_MGR.isEnabled());
+          toast(WIFI_MGR.isEnabled() ? "Wi-Fi active" : "Wi-Fi desactive", 1200);
           AudioFX::ok();
           break;
         case 1:
@@ -237,7 +335,7 @@ QuickAction QuickMenu::update(const InputState& in) {
           break;
         case 5:
           AudioFX::ok();
-          snapClosed(); // ferme AVANT le rendu de capture
+          snapClosed();
           return QuickAction::Screenshot;
         case 6:
           AudioFX::ok();
@@ -265,53 +363,18 @@ QuickAction QuickMenu::update(const InputState& in) {
       }
     }
   }
-
-  if (in.pEsc) {
-    close();
-    AudioFX::back();
-  }
   return QuickAction::None;
 }
 
-void QuickMenu::draw() {
-  if (!_slide.isVisible()) return;
+void QuickMenu::drawSection0(int x, int y, int w) {
   const Theme& t = th();
-  float e = _slide.eased();
-  int w = scrW() - 10, h = 118;
-  int x = 5;
-  int yRest = 8;
-  int y = (int)(-h + e * (float)(yRest + h));
-
-  // Sheet Android Quick Settings (elevation tonale + bordure nette)
-  CANVAS->fillRoundRect(x, y, w, h, Shape::SHEET, t.surfaceContainerLow);
-  CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
-  CANVAS->fillRoundRect(x + (w - 30) / 2, y + 3, 30, 2, 1, t.primary);
-
-  // Header compact
-  CANVAS->setFont(&fonts::Font2);
-  CANVAS->setTextDatum(top_left);
-  CANVAS->setTextColor(t.primary);
-  CANVAS->drawString("G0", x + 8, y + 7);
-  CANVAS->setTextColor(t.text);
-  CANVAS->drawString("Rapide", x + 26, y + 7);
-
-  int lvl = SYS.batteryLevel();
-  if (lvl < 0) lvl = 0;
-  char info[48];
-  snprintf(info, sizeof(info), "BAT %d%%  RAM %uK", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
-  CANVAS->setTextColor(t.sub);
-  CANVAS->setTextDatum(top_right);
-  CANVAS->drawString(info, x + w - 8, y + 7);
-  CANVAS->setTextDatum(top_left);
-
-  // Ligne 0 : deux barres pilules Luminosite / Volume cote a cote
   int slY = y + 21;
   int slGap = 5;
   int slW = (w - 16 - slGap) / 2;
   int slH = 18;
   for (int i = 0; i < 2; i++) {
     int sx = x + 8 + i * (slW + slGap);
-    bool sel = (_sel == i);
+    bool sel = (_section == 0 && _sel == i);
     float frac = (i == 0) ? (SYS.s.brightness / 255.f) : (SYS.s.volume / 255.f);
     CANVAS->fillRoundRect(sx, slY, slW, slH, 9, t.surfaceContainerHighest);
     int fw = (int)((slW - 4) * frac);
@@ -328,45 +391,36 @@ void QuickMenu::draw() {
   }
   CANVAS->setTextDatum(top_left);
 
-  // Grille 5x2 de tuiles Android (icone dans case arrondie + petit label dessous)
   int gridY = slY + slH + 6;
   int gapX = 4, gapY = 4;
-  int tileW = (w - 16 - gapX * (TILE_COLS - 1)) / TILE_COLS;
-  int tileH = 31; // case 20px + label 11px
+  int tileW = (w - 20 - gapX * (TILE_COLS - 1)) / TILE_COLS;
+  int tileH = 31;
   int boxH = 21;
   char dimLbl[8];
-
   for (int r = 0; r < TILE_ROWS; r++) {
     for (int c = 0; c < TILE_COLS; c++) {
       int ti = r * TILE_COLS + c;
       int itemIdx = TILE_START + ti;
       int tx = x + 8 + c * (tileW + gapX);
       int ty = gridY + r * (tileH + gapY);
-      bool sel = (_sel == itemIdx);
+      bool sel = (_section == 0 && _sel == itemIdx);
       bool on = isTileOn(ti);
-
       uint32_t boxBg = on ? t.primary : t.surfaceContainerHighest;
-      if (ti == 8) boxBg = sel ? t.danger : t.surfaceContainerHighest; // Reboot
+      if (ti == 8) boxBg = sel ? t.danger : t.surfaceContainerHighest;
       uint32_t fg = on ? t.onPrimary : (sel ? t.primary : t.text);
       if (ti == 8 && sel) fg = t.surfaceContainerLowest;
       uint32_t border = sel ? t.primary : (on ? t.primary : t.outlineVariant);
-
       CANVAS->fillRoundRect(tx, ty, tileW, boxH, 7, boxBg);
       CANVAS->drawRoundRect(tx, ty, tileW, boxH, 7, border);
       if (sel) CANVAS->drawRoundRect(tx - 1, ty - 1, tileW + 2, boxH + 2, 8, t.primary);
-
-      // Dessin icone vectorielle centree
       int icx = tx + tileW / 2;
       int icy = ty + boxH / 2;
-      // Pour la lune (Veille), le cercle decoupe doit utiliser le bon fond
       if (ti == 7) {
         CANVAS->fillCircle(icx - 1, icy, 5, fg);
         CANVAS->fillCircle(icx + 2, icy - 2, 4, boxBg);
       } else {
         drawTileIcon(ti, icx, icy, fg);
       }
-
-      // Petit libelle dessous
       const char* lbl = TILE_LABELS[ti];
       if (ti == 9) {
         if (SYS.s.dimTimeoutSec == 0) snprintf(dimLbl, sizeof(dimLbl), "Dim:0");
@@ -381,5 +435,149 @@ void QuickMenu::draw() {
       CANVAS->drawString(lbl, tx + tileW / 2, ty + boxH + 1);
     }
   }
+  // Petit chevron discret pour indiquer le gestionnaire de taches en bas
+  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setTextColor(t.sub);
+  CANVAS->setTextDatum(bottom_center);
+  char hint[32];
+  snprintf(hint, sizeof(hint), "v Taches (%u) & Services", (unsigned)TASKS.totalCount());
+  CANVAS->drawString(hint, x + w / 2, y + 118);
   CANVAS->setTextDatum(top_left);
+}
+
+void QuickMenu::drawSection1(int x, int y, int w) {
+  const Theme& t = th();
+  int cy = y + 21;
+  // Barre RAM libre
+  uint32_t freeKb = ESP.getFreeHeap() / 1024;
+  float ramFrac = 1.f - ((float)freeKb / 320.f);
+  if (ramFrac < 0.05f) ramFrac = 0.05f;
+  if (ramFrac > 1.f) ramFrac = 1.f;
+  progressBar(x + 8, cy + 3, w - 20, 4, ramFrac, ramFrac > 0.80f ? t.danger : t.primary);
+  cy += 11;
+
+  // Deux chips d'action rapides : [Disposer] [Tout fermer]
+  int chipW = (w - 24) / 2;
+  bool s0 = (_taskSel == 0);
+  bool s1 = (_taskSel == 1);
+  CANVAS->fillRoundRect(x + 8, cy, chipW, 14, 7, s0 ? t.primary : t.surfaceContainerHighest);
+  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setTextDatum(middle_center);
+  CANVAS->setTextColor(s0 ? t.onPrimary : t.text);
+  CANVAS->drawString("Disposer apps", x + 8 + chipW / 2, cy + 7);
+
+  CANVAS->fillRoundRect(x + 12 + chipW, cy, chipW, 14, 7, s1 ? t.danger : t.surfaceContainerHighest);
+  CANVAS->setTextColor(s1 ? t.surfaceContainerLowest : t.sub);
+  CANVAS->drawString("Tout fermer", x + 12 + chipW + chipW / 2, cy + 7);
+  CANVAS->setTextDatum(top_left);
+  cy += 17;
+
+  // Liste unifiee : App active + Taches BG + Services systeme
+  int actCount = TASKS.hasActive() ? 1 : 0;
+  const auto& bgTasks = TASKS.tasks();
+  int bgCount = (int)bgTasks.size();
+  int listCount = actCount + bgCount + (int)_services.size();
+  const int rowH = 14;
+  int vis = (y + 114 - cy) / rowH;
+  if (vis < 1) vis = 1;
+  int listSel = _taskSel - 2;
+  if (listSel < 0) _taskScroll = 0;
+  else if (listSel < _taskScroll) _taskScroll = listSel;
+  else if (listSel >= _taskScroll + vis) _taskScroll = listSel - vis + 1;
+
+  for (int i = 0; i < vis; i++) {
+    int li = _taskScroll + i;
+    if (li >= listCount) break;
+    int ry = cy + i * rowH;
+    bool sel = (listSel == li);
+    if (sel) {
+      CANVAS->fillRoundRect(x + 8, ry, w - 20, rowH - 1, 4, t.surfaceContainerHigh);
+      CANVAS->drawRoundRect(x + 8, ry, w - 20, rowH - 1, 4, t.primary);
+    }
+    CANVAS->setFont(&fonts::Font2);
+    if (actCount && li == 0) {
+      CANVAS->fillRoundRect(x + 11, ry + 2, 7, 9, 2, t.ok);
+      CANVAS->setTextColor(sel ? t.primary : t.text);
+      CANVAS->drawString(TASKS.activeApp() ? TASKS.activeApp()->title() : "App", x + 22, ry);
+      drawBadge(x + w - 48, ry + 1, "ACTIF", t.ok, contrastOn(t.ok));
+    } else if (li < actCount + bgCount) {
+      const RunningTask& rt = bgTasks[(size_t)(li - actCount)];
+      CANVAS->fillRoundRect(x + 11, ry + 2, 7, 9, 2, rt.color);
+      char nbuf[24];
+      truncateText(rt.name.c_str(), 106, nbuf, sizeof(nbuf));
+      CANVAS->setTextColor(sel ? t.primary : t.text);
+      CANVAS->drawString(nbuf, x + 22, ry);
+      char mb[16];
+      snprintf(mb, sizeof(mb), "%uK", (unsigned)((rt.approxRam + 512) / 1024));
+      CANVAS->setTextDatum(top_right);
+      CANVAS->setTextColor(t.sub);
+      CANVAS->drawString(mb, x + w - 16, ry);
+      CANVAS->setTextDatum(top_left);
+    } else {
+      const BgServiceInfo& sv = _services[(size_t)(li - actCount - bgCount)];
+      CANVAS->fillCircle(x + 14, ry + 6, 3, sv.active ? sv.color : t.outlineVariant);
+      CANVAS->setTextColor(sel ? t.primary : (sv.active ? t.text : t.sub));
+      CANVAS->drawString(sv.name, x + 22, ry);
+      char db[20];
+      truncateText(sv.detail, 86, db, sizeof(db));
+      CANVAS->setTextDatum(top_right);
+      CANVAS->setTextColor(sv.active ? sv.color : t.sub);
+      CANVAS->drawString(db, x + w - 16, ry);
+      CANVAS->setTextDatum(top_left);
+    }
+  }
+  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setTextColor(t.sub);
+  CANVAS->setTextDatum(bottom_center);
+  CANVAS->drawString("ENT=Ouvrir/Toggle  Del=Fermer", x + w / 2, y + 118);
+  CANVAS->setTextDatum(top_left);
+}
+
+void QuickMenu::draw() {
+  if (!_slide.isVisible()) return;
+  const Theme& t = th();
+  float e = _slide.eased();
+  int w = scrW() - 10, h = 122;
+  int x = 5;
+  int yRest = 6;
+  int y = (int)(-h + e * (float)(yRest + h));
+
+  CANVAS->fillRoundRect(x, y, w, h, Shape::SHEET, t.surfaceContainerLow);
+  CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
+  CANVAS->fillRoundRect(x + (w - 30) / 2, y + 3, 30, 2, 1, t.primary);
+
+  // Header commun
+  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setTextDatum(top_left);
+  CANVAS->setTextColor(t.primary);
+  CANVAS->drawString("G0", x + 8, y + 7);
+  CANVAS->setTextColor(t.text);
+  CANVAS->drawString(_section == 0 ? "Rapide" : "Taches", x + 26, y + 7);
+
+  int lvl = SYS.batteryLevel();
+  if (lvl < 0) lvl = 0;
+  char info[48];
+  snprintf(info, sizeof(info), "BAT %d%%  RAM %uK", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
+  CANVAS->setTextColor(t.sub);
+  CANVAS->setTextDatum(top_right);
+  CANVAS->drawString(info, x + w - 12, y + 7);
+  CANVAS->setTextDatum(top_left);
+
+  // Defilement vertical fluide entre Section 0 (Rapide) et Section 1 (Taches)
+  int bodyY = y + 20;
+  int bodyH = h - 22;
+  CANVAS->setClipRect(x + 2, bodyY, w - 4, bodyH);
+  float off = _secSpring.value;
+  int oy0 = y - (int)(off * (float)bodyH);
+  int oy1 = oy0 + bodyH;
+  if (oy0 > y - bodyH && oy0 < y + h) drawSection0(x, oy0, w);
+  if (oy1 > y - bodyH && oy1 < y + h) drawSection1(x, oy1, w);
+  CANVAS->clearClipRect();
+
+  // Indicateur de page (2 pilules verticales a droite)
+  int px = x + w - 5;
+  CANVAS->fillRoundRect(px, y + 48, 2, _section == 0 ? 12 : 5, 1,
+                        _section == 0 ? t.primary : t.outlineVariant);
+  CANVAS->fillRoundRect(px, y + 63, 2, _section == 1 ? 12 : 5, 1,
+                        _section == 1 ? t.primary : t.outlineVariant);
 }

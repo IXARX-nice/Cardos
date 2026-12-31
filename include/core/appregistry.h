@@ -41,15 +41,23 @@ public:
   bool uninstall(const String& id, String& outErr);
   void requestLaunch(const String& id) { pendingLaunchId = id; }
 
+  // Ordre personnalise du launcher (persiste dans /cardos/system/app_order.txt)
+  bool moveVisibleApp(int fromIdx, int toIdx);
+  void resetOrder();
+
   AppBase* createInstance(const RegisteredApp& app) const;
 
 private:
   std::vector<RegisteredApp> _all;
   std::vector<RegisteredApp> _visible;
   std::vector<String> _hiddenIds;
+  std::vector<String> _orderIds;
 
   void loadHidden();
   void saveHidden();
+  void loadOrder();
+  void saveOrder();
+  void applyOrder();
   void registerNative(const char* id, const char* name, const char* glyph,
                       uint32_t color, const char* category, const char* summary,
                       AppBase* (*factory)());

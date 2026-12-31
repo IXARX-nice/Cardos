@@ -9,36 +9,35 @@
 #include "core/input.h"
 #include "core/anim.h"
 #include "core/appregistry.h"
+#include "core/taskmgr.h"
 #include "ui/launcher.h"
 #include "ui/quickmenu.h"
 #include "apps/apps.h"
 
+// Augmente la pile de loopTask (16 Ko) pour SD/FATFS + DEFLATE + CardScript + HTTP
+#ifdef SET_LOOP_TASK_STACK_SIZE
+SET_LOOP_TASK_STACK_SIZE(16384);
+#endif
+
 static Launcher* g_launcher = nullptr;
 static QuickMenu g_quick;
-static AppBase* g_app = nullptr;
 static InputState g_in;
 static bool g_pendingShot = false;
 static uint32_t g_lastLowBatBeep = 0;
 static SlidePanel g_appEnterAnim;
 
-static void closeApp() {
-  if (g_app) {
-    g_app->onExit();
-    delete g_app;
-    g_app = nullptr;
-  }
-  resetInputEdges();
-  resetListCursorAnim();
+static void closeActiveApp() {
+  TASKS.closeCurrent();
+  if (g_launcher) g_launcher->onFocus();
+}
+
+static void minimizeActiveApp() {
+  TASKS.minimizeCurrent();
   if (g_launcher) g_launcher->onFocus();
 }
 
 static void launchApp(const RegisteredApp& ra) {
-  closeApp();
-  g_app = REGISTRY.createInstance(ra);
-  if (g_app) {
-    resetInputEdges();
-    resetListCursorAnim();
-    g_app->onEnter();
+  if (TASKS.launchOrResume(ra, true)) {
     g_appEnterAnim.snapClosed();
     g_appEnterAnim.open();
   }
@@ -94,7 +93,8 @@ void setup() {
 void loop() {
   M5Cardputer.update();
   bool g0Clicked = M5Cardputer.BtnA.wasClicked();
-  bool textMode = (!g_quick.active && g_app && g_app->wantsTextInput());
+  AppBase* curApp = TASKS.activeApp();
+  bool textMode = (!g_quick.active && curApp && curApp->wantsTextInput());
   pollInput(g_in, textMode, g0Clicked);
 
   bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
@@ -118,35 +118,45 @@ void loop() {
     in.enter = in.esc = in.tab = in.backspace = in.del = in.space = false;
   }
 
-  // --- Menu rapide G0 ---
+  // --- Menu rapide G0 + Gestionnaire de taches integre ---
   if (g_quick.active) {
     QuickAction qa = g_quick.update(in);
     switch (qa) {
       case QuickAction::Home:
-        closeApp();
+        minimizeActiveApp();
+        break;
+      case QuickAction::ResumeTask:
+        if (g_quick.selectedTaskIdx >= 0) {
+          TASKS.resumeTask((size_t)g_quick.selectedTaskIdx);
+        }
+        break;
+      case QuickAction::ReorderApps:
+        minimizeActiveApp();
+        if (g_launcher) g_launcher->setReorderMode(true);
         break;
       case QuickAction::Screenshot:
         g_pendingShot = true;
         g_quick.snapClosed();
         break;
       case QuickAction::Sleep:
-        closeApp();
+        TASKS.closeAll();
         SYS.deepSleep();
         break;
       case QuickAction::Reboot:
-        closeApp();
+        TASKS.closeAll();
         SYS.reboot();
         break;
       default:
         break;
     }
+    curApp = TASKS.activeApp();
     if (g_quick.active) {
-      if (!g_app) {
+      if (!curApp) {
         g_launcher->draw();
         drawStatusBar("CardOS ADV");
       } else {
         clearBg();
-        if (!g_app->fullscreen()) drawStatusBar(g_app->title());
+        if (!curApp->fullscreen()) drawStatusBar(curApp->title());
       }
       g_quick.draw();
       drawToast(in.dt);
@@ -175,30 +185,36 @@ void loop() {
   // --- Rendu propre de l'app ou du launcher ---
   clearBg();
   g_appEnterAnim.update(in.dt);
-  if (g_app) {
-    if (in.pEsc && g_app->wantsEsc()) {
+  curApp = TASKS.activeApp();
+  if (curApp) {
+    if (in.pEsc && curApp->wantsEsc()) {
       AudioFX::back();
-      closeApp();
+      closeActiveApp();
       g_launcher->draw();
       drawStatusBar("CardOS ADV");
     } else {
-      g_app->onUpdate(in);
-      if (g_app && g_app->finished) {
-        closeApp();
+      curApp->onUpdate(in);
+      curApp = TASKS.activeApp();
+      if (curApp && curApp->finished) {
+        closeActiveApp();
         if (REGISTRY.pendingLaunchId.length() > 0) {
           String req = REGISTRY.pendingLaunchId;
           REGISTRY.pendingLaunchId = "";
           const RegisteredApp* ra = REGISTRY.findById(req);
-          if (ra) launchApp(*ra);
+          if (ra) {
+            RegisteredApp copy = *ra;
+            launchApp(copy);
+          }
         }
-        if (!g_app) {
+        curApp = TASKS.activeApp();
+        if (!curApp) {
           g_launcher->draw();
           drawStatusBar("CardOS ADV");
-        } else if (!g_app->fullscreen()) {
-          drawStatusBar(g_app->title());
+        } else if (!curApp->fullscreen()) {
+          drawStatusBar(curApp->title());
         }
-      } else if (g_app && !g_app->fullscreen()) {
-        drawStatusBar(g_app->title());
+      } else if (curApp && !curApp->fullscreen()) {
+        drawStatusBar(curApp->title());
       }
     }
   } else {
@@ -207,7 +223,8 @@ void loop() {
     drawStatusBar("CardOS ADV");
     const auto& vis = REGISTRY.visibleApps();
     if (idx >= 0 && idx < (int)vis.size()) {
-      launchApp(vis[(size_t)idx]);
+      RegisteredApp copy = vis[(size_t)idx];
+      launchApp(copy);
     }
   }
 
