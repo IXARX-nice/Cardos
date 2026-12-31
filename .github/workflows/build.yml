@@ -1,0 +1,36 @@
+name: Build CardOS ADV
+
+# Compilation automatique dans le cloud GitHub (aucune installation requise).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Compiler le firmware
+        run: pio run
+
+      - name: Publier le binaire (a telecharger depuis l'onglet Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardos-adv-firmware
+          path: |
+            .pio/build/cardputer-adv/firmware.bin
+            .pio/build/cardputer-adv/bootloader.bin
+            .pio/build/cardputer-adv/partitions.bin
+          if-no-files-found: error

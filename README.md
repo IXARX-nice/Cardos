@@ -1,1 +1,124 @@
-# CardOS ADV
+<div align="center">
+
+# 📟 CardOS ADV
+
+**Un mini-OS Material You complet pour M5Stack Cardputer ADV — 100 % autonome, sur le clavier de la machine.**
+
+[![Build](https://github.com/IXARX-nice/Cardos/actions/workflows/build.yml/badge.svg)](https://github.com/IXARX-nice/Cardos/actions/workflows/build.yml)
+[![PlatformIO](https://img.shields.io/badge/PlatformIO-ESP32--S3-FF6B35)](https://platformio.org)
+[![Board](https://img.shields.io/badge/M5Stack-Cardputer%20ADV-FF6B35)](https://docs.m5stack.com/en/core/Cardputer-Adv)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+Launcher pixel · Menu rapide sur le bouton **G0** · **18 applications** · Sons synthétisés I2S
+Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et le clavier 56 touches.
+
+</div>
+
+---
+
+## ✨ Aperçu
+
+| | |
+|---|---|
+| 🎨 **Interface** | Thème Material You / Pixel : coins très arrondis, tuiles colorées, barre de statut Android (heure, Wi-Fi, BT, SD, batterie %), toasts animés, 5 thèmes dynamiques |
+| ⚡ **Menu G0** | Centre de contrôle global (appui court sur G0, depuis n'importe quelle app) : luminosité, volume, radios, torche, capture d'écran BMP, veille… |
+| 🔊 **Audio** | Effets sonores synthétisés (ES8311 + ampli 1 W), dictaphone, piano, boîte à rythmes |
+| 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
+| 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, Wi-Fi, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
+
+## 🚀 Démarrage rapide
+
+### Compiler (PC)
+
+```bash
+pio run                 # compilation
+pio run -t upload       # flash
+```
+
+Mode download sur l'ADV : interrupteur latéral sur **OFF** → maintenir **G0** →
+brancher l'USB-C → relâcher G0.
+
+### Compiler sans PC (téléphone uniquement)
+
+- **Cloud** : chaque push déclenche le workflow GitHub Actions du dépôt —
+  le `firmware.bin` est téléchargeable dans *Actions → Artifacts*.
+- **Local** : via Termux (`pkg install python git`, `pip install platformio`, `pio run`).
+
+👉 Détails pas à pas : **[GUIDE-COMPILATION-TELEPHONE.md](GUIDE-COMPILATION-TELEPHONE.md)**
+
+### Carte SD
+
+Les dossiers sont créés automatiquement au premier boot :
+
+```
+/music        .wav (dictaphone + lecteur)        /notes       notes .txt/.md
+/ir           fichiers .ir Flipper Zero          /ebooks      livres .txt/.md
+/roms         ROMs CHIP-8 .ch8                   /photos      images .bmp/.jpg/.png
+/screenshots  captures BMP du menu G0            /system      wifi.txt (ssid<TAB>motdepasse)
+```
+
+Sans carte SD, tout retombe sur la mémoire interne (LittleFS) — bascule via **Tab** dans l'explorateur.
+
+## 🧭 Applications & raccourcis
+
+| App | Description | Touches clés |
+|---|---|---|
+| **Fichiers** | Navigation SD/LittleFS, copier/couper/coller, renommer, visionneuses texte/image/WAV | `n` nouveau · `Ctrl+F` dossier · `Del` supprimer · `Tab` SD/LFS |
+| **Notes** | Éditeur plein écran, sauvegarde SD | `Ctrl+S` sauver · `Esc` sauver+retour |
+| **Calculatrice** | Scientifique (`sin cos tan ln log sqrt ^ % ()`) + mode programmeur DEC/HEX/BIN/ASCII | `Tab` changer de mode |
+| **Horloge** | Grand format, chrono, minuteur, Pomodoro 25/5, alarme | `a` alarme HHMM · `Tab` onglet |
+| **Wi-Fi** | Scan RSSI/canal/chiffrement, connexion, mots de passe persistés, NTP | `s` scanner · `d` déconnecter |
+| **NetTools** | Infos IP/MAC, ping TCP graphique, scan de ports, découverte LAN | `e` cible · `Entrée` lancer |
+| **Bluetooth** | Scanner BLE (distance RSSI), beacon iBeacon, **clavier HID sans fil** | `Entrée` activer le clavier HID |
+| **Sécurité** | Détecteur passif de deauth 802.11 + portail captif sur AP propre (défensif) | `Entrée` portail · `r` reset compteurs |
+| **InfraRouge** | Codes marques NEC/Sony, TV-B-Gone, fichiers `.ir` Flipper | `g` TV-B-Gone |
+| **Audio Studio** | Dictaphone WAV + vumètre, piano 4 ondes, rythme 120 BPM, lecteur WAV | Piano : `a w s e d f…` |
+| **GPIO/I2C** | Scan I2C Grove, scope analogique, PWM, terminal UART EXT | `Tab` onglet |
+| **Snake / Tetris / Flappy / 2048 / CHIP-8** | Arcade 60 FPS ; CHIP-8 charge vos `.ch8` | Flèches = **Fn+`;` `,` `.` `/`** |
+| **E-Book** | Lecteur paginé, page mémorisée, mode nuit | `f` police · `n` nuit |
+| **Paramètres** | 5 thèmes, radios, NTP, heure manuelle, infos système, formatage | `←/→` ajuster · `f` ×2 formater |
+
+Conventions générales : **Esc** = retour · **Tab** = onglet suivant · saisie de texte sur le clavier physique (prompt plein écran en surimpression).
+
+## 🗂️ Architecture
+
+```
+include/core/   theme · system (NVS/batterie/NTP) · input · audio · storage · ui (sprite) · app
+include/ui/     launcher (grille paginée animée) · quickmenu (overlay G0)
+include/apps/   fabriques des 18 applications
+src/apps/       une application par fichier, cycle de vie strict onEnter/onExit
+src/main.cpp    boot splash, boucle, G0 global, torche, verrou clavier, capture
+```
+
+Chaque app est créée à son lancement et entièrement détruite à sa sortie
+(buffers libérés). Le rendu passe par un sprite `LGFX` 240×135 poussé en une
+fois à chaque frame : aucun scintillement.
+
+## ⚙️ Réalités matérielles (vérifiées, doc officielle M5Stack)
+
+| Sujet | Réalité ADV | Impact |
+|---|---|---|
+| SoC | ESP32-S3FN8, 8 Mo flash, **sans PSRAM** | Partitions custom 8 Mo, `qio_qspi` |
+| IR | Émetteur TX seul (GPIO44) | `.ir` importés depuis la SD, pas d'apprentissage |
+| Audio | Codec ES8311 (I2S) | `M5.Speaker` / `M5.Mic` 16 kHz |
+| Clavier | TCA8418, flèches Fn+`; , . /` | Traduit par la librairie officielle |
+| Bouton G0 | BtnA = strap download | Menu rapide au runtime ; G0 maintenu au boot = flash |
+
+## 🛠️ Développement
+
+- Build de référence : **GitHub Actions** (`.github/workflows/build.yml`) — chaque push compile et publie le firmware.
+- Instructions pour agents IA et conventions de code : **[AGENTS.md](AGENTS.md)**
+- Dépendances : `M5Cardputer`, `M5Unified`, `M5GFX`, `IRremoteESP8266` (BLE = Bluedroid intégré).
+
+## ⚠️ Limites connues
+
+- **MP3 non décodé** — lecture WAV uniquement dans cette version.
+- **Sécurité défensive uniquement** : détection passive, pas d'injection de trames.
+- Batterie estimée par tension ; horloge synchronisée via NTP (Wi-Fi requis) ; clavier BLE HID à ré-appairer après reboot.
+- Projet en cours de validation sur matériel : la CI GitHub garantit la compilation, les tests terrain restent à faire.
+
+## 📄 Licence
+
+MIT — voir [LICENSE](LICENSE). Inspiré des écosystèmes open-source M5Cardputer (UserDemo, Nemo, Bruce…).
+
+<div align="center"><i>Conçu pour la machine dans la poche. 🛠️📟</i></div>
