@@ -2,7 +2,7 @@
 
 // CardOS ADV — constantes materiel M5Stack Cardputer ADV (K132-Adv, Stamp-S3A)
 
-#define CARDOS_VERSION "1.6.1"
+#define CARDOS_VERSION "2.0.0"
 #define CARDOS_API_VERSION 1
 #define CARDOS_NAME "CardOS ADV"
 
@@ -51,6 +51,16 @@
 #define DIR_WALLS    "/cardos/wallpapers"
 #define DIR_PHOTOS   "/cardos/photos"
 #define DIR_SYSTEM   "/cardos/system"
+#define DIR_OTA      "/cardos/ota"
+#define OTA_API_URL  "https://api.github.com/repos/IXARX-nice/Cardos/releases/latest"
+#define FILE_BOOTLOG "/cardos/system/boot.log"
+#define FILE_BACKUP  "/cardos/system/backup.json"
+#define FILE_PINHASH "/cardos/system/pin.hash"
+#define FILE_SCORES  "/cardos/system/scores.json"
+#define FILE_TOTP    "/cardos/system/totp.json"
+#define FILE_WOL     "/cardos/system/wol.txt"
+#define FILE_FAVS    "/cardos/system/favs.txt"
+#define FILE_WEATHER "/cardos/system/weather.txt"
 
 // URL par defaut du catalogue App Store (modifiable dans les Parametres)
 #define STORE_DEFAULT_URL "https://raw.githubusercontent.com/IXARX-nice/Cardos/main/store/index.json"

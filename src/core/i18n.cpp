@@ -248,6 +248,13 @@ const char* appDisplayName(const char* id, const char* fallback) {
   if (strcmp(id, "terminal") == 0)      return tr(StrId::APP_TERMINAL);
   if (strcmp(id, "converter") == 0)     return tr(StrId::APP_CONVERTER);
   if (strcmp(id, "todo") == 0)          return tr(StrId::APP_TODO);
+  if (strcmp(id, "secvault") == 0)      return L3("Coffre 2FA", "2FA Vault", "Cassaf. 2FA");
+  if (strcmp(id, "audiolab") == 0)      return L3("Audio Lab", "Audio Lab", "Audio Lab");
+  if (strcmp(id, "toolkit") == 0)       return L3("QR & Morse", "QR & Morse", "QR & Morse");
+  if (strcmp(id, "netpro") == 0)        return L3("Net Pro", "Net Pro", "Net Pro");
+  if (strcmp(id, "mines") == 0)         return L3("Demineur", "Mines", "Prato");
+  if (strcmp(id, "breakout") == 0)      return L3("CasseBriques", "Breakout", "Breakout");
+  if (strcmp(id, "scores") == 0)        return L3("Scores", "Scores", "Punteggi");
   if (strcmp(id, "settings") == 0)      return tr(StrId::APP_SETTINGS);
   return fallback ? fallback : id;
 }

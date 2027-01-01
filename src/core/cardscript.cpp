@@ -851,6 +851,13 @@ Value Engine::callFunc(const std::string& name, const std::vector<Value>& args, 
   // API Reseau (verifie par permissions dans ScriptHost)
   if (name == "wifi_ok") return Value::makeBool(_host->wifiOk());
   if (name == "http_get") return Value::makeStr(_host->httpGet(argStr(args, 0)));
+  if (name == "i2c_scan") return Value::makeStr(_host->i2cScan());
+  if (name == "i2c_read") return Value::makeNum(_host->i2cRead((int)argAt(args, 0).asNum(), (int)argAt(args, 1).asNum()));
+  if (name == "i2c_write") return Value::makeBool(_host->i2cWrite((int)argAt(args, 0).asNum(), (int)argAt(args, 1).asNum(), (int)argAt(args, 2).asNum()));
+  if (name == "pin_mode") { _host->pinModeSafe((int)argAt(args, 0).asNum(), (int)argAt(args, 1).asNum()); return Value::makeNil(); }
+  if (name == "digital_read") return Value::makeNum(_host->digitalReadSafe((int)argAt(args, 0).asNum()));
+  if (name == "digital_write") { _host->digitalWriteSafe((int)argAt(args, 0).asNum(), (int)argAt(args, 1).asNum()); return Value::makeNil(); }
+  if (name == "pwm_write") { _host->pwmWriteSafe((int)argAt(args, 0).asNum(), (int)argAt(args, 1).asNum()); return Value::makeNil(); }
 
   fail(line, std::string(L3("Fonction inconnue: ", "Unknown function: ", "Funzione sconosciuta: ")) + name);
   return Value::makeNil();

@@ -4,7 +4,7 @@ Guide de référence pour tout agent de code travaillant sur ce dépôt.
 Lire ce document avant toute modification structurelle.
 
 ## 1. Identité du projet
-- **Produit** : CardOS ADV (`v1.6.1`, API `1`) — mini-OS autonome **Material You 3** pour **M5Stack Cardputer ADV** (K132-Adv, Stamp-S3A), sans serveur ni interface Web.
+- **Produit** : CardOS ADV (`v2.0.0`, API `1`) — mini-OS autonome **Material You 3** pour **M5Stack Cardputer ADV** (K132-Adv, Stamp-S3A), sans serveur ni interface Web.
 - **Stack** : PlatformIO · framework Arduino (`espressif32@6.9.0`, `m5stack-stamps3`) · `M5Cardputer@^1.1.1` · `M5Unified@^0.2.19` · `M5GFX@^0.2.26` · `IRremoteESP8266` · Bluedroid intégré.
 - **Cible** : ESP32-S3FN8 (**8 Mo flash, SANS PSRAM**, `board_build.arduino.memory_type = qio_qspi`, `240 MHz`).
 - **Dépôt** : `https://github.com/IXARX-nice/Cardos` (branche `main`, **format d'objets Git SHA-256**).
@@ -52,7 +52,7 @@ include/
   config.h                       # version, pins ADV, URL Store, chemins /cardos/*
   core/
     app.h                        # contrat AppBase (onEnter/onUpdate/onExit/wantsEsc/fullscreen)
-    appregistry.h                # AppRegistry : 25 apps natives + scripts .capp dynamiques
+    appregistry.h                # AppRegistry : 32 apps natives + scripts .capp dynamiques
     anim.h                       # courbes d'animation / transitions fluides
     audio.h                      # AudioFX : SFX non-bloquants (respecte mode silencieux)
     capp.h                       # format ZIP .capp (STORE/DEFLATE) + sécurité path-traversal (C++11 pur)
@@ -69,7 +69,7 @@ include/
     wavplayer.h                  # WavStreamer triple-buffer pour lecture WAV sans glitch
     wifi_mgr.h                   # WifiManager : auto-boot, scan async, /cardos/system/wifi.txt
   ui/
-    appicons.h                   # 25 icônes vectorielles Material You + icône .capp
+    appicons.h                   # 32 icônes vectorielles Material You + icône .capp
     launcher.h                   # grille réordonnable, recherche ('f'), pagination fluide
     quickmenu.h                  # centre de contrôle G0 (5×2 tuiles + sliders + Tâches intégrées)
     submenu.h                    # SubMenu split-pane réutilisable (Settings, Files, Apps, Studio)
@@ -78,7 +78,7 @@ src/
   main.cpp                       # boot HyperOS 2 ("card.Os"), check SD bloquant, choix langue 1er boot, boucle
   core/*.cpp                     # implémentations noyau
   ui/*.cpp                       # appicons, launcher, quickmenu, submenu
-  apps/                          # 25 apps natives + scriptapp.cpp (runtime .capp)
+  apps/                          # 32 apps natives + scriptapp.cpp (runtime .capp)
     files.cpp, notes.cpp, calc.cpp, clock.cpp, todo.cpp, converter.cpp, terminal.cpp,
     ebook.cpp, audio.cpp, nettools.cpp, ble.cpp, pentest.cpp, ir.cpp, gpio.cpp,
     snake.cpp, tetris.cpp, flappy.cpp, geodash.cpp, game2048.cpp, chip8.cpp,
@@ -128,11 +128,14 @@ store/
 - **Stockage Android (Termux)** : `git config --global --add safe.directory <chemin>` pour éviter *dubious ownership*.
 
 ## 7. Écosystème `.capp` & `/cardos/`
-- **Arborescence unique `SD:/cardos/`** : `application/`, `download/`, `music/`, `ir/`, `roms/`, `notes/`, `ebooks/`, `screenshots/`, `wallpapers/`, `photos/`, `system/` (inclut `wifi.txt`).
+- **Arborescence unique `SD:/cardos/`** : `application/`, `download/`, `music/`, `ir/`, `roms/`, `notes/`, `ebooks/`, `screenshots/`, `wallpapers/`, `photos/`, `system/` (inclut `wifi.txt`, `boot.log`, `backup.json`, `pin.hash`, `scores.json`, `favs.txt`, `totp.txt`, `wol.txt`, `weather.txt`) et `ota/` (archive multi-versions `cardos-adv-<ver>.bin` pour M5Launcher).
 - **Format `.capp`** (`include/core/capp.h`) : ZIP standard (`STORE` / `DEFLATE`), `manifest.json` + `main.card`, taille max `128 Ko`, validation anti path-traversal (`isSafeAppId`, `isSafeArchiveEntry`).
 - **`AppStore`** télécharge exclusivement dans `/cardos/download/<id>-<ver>.capp` (via `.part` puis rename atomique) depuis `STORE_DEFAULT_URL` (modifiable dans `Paramètres > URL Store`).
 - **`AppInstaller`** liste exclusivement `SD:/cardos/download/*.capp`.
-- **`AppRegistry`** unifie les **25 apps natives** (manifests synchronisés sous `/cardos/application/<id>/`) et les scripts `.capp` chargés dynamiquement par `reload()`.
+- **`AppRegistry`** unifie les **32 apps natives** (manifests synchronisés sous `/cardos/application/<id>/`) et les scripts `.capp` chargés dynamiquement par `reload()`.
+- **`OTA_MGR`** (`core/ota_mgr.h/cpp`) : vérifie `releases/latest` sur GitHub, télécharge en chunks de 2 Ko vers `SD:/cardos/ota/cardos-adv-<ver>.bin.part`, vérifie SHA-256 (`digest`), renomme sans jamais supprimer les anciennes versions (compatible M5Launcher).
+- **`logic2.h`** : logique pure C++11 testable sur hôte (semver, `isSafeScriptPin`, Base32, résistances, Morse, FFT64, `rmsToDb`, `freqToNote`, `encodeQr` V1–V3).
+- **`docs/`** : flasher Web Serial GitHub Pages (`esp-web-tools@10`).
 - **`CardScript`** (`core/cardscript.h/cpp`) : C++11 pur, watchdog `opLimit = 25000`, stockage sandbox `<appDir>/data/`, HTTP réservé à `PERM_WIFI`.
 - **Ajouter une app Store** : créer `store/src/<id>/manifest.json` (`type: "script"`, `apiVersion: 1`) + `main.card`, empaqueter dans `store/packages/<id>-<ver>.capp`, mettre à jour `store/index.json` (URL raw + `sizeBytes`), tester en C++11 pur sur hôte.
 

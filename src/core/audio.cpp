@@ -114,7 +114,7 @@ void init() {
   ensureSpeaker();
 }
 
-bool silent() { return SYS.s.silent || SYS.s.volume == 0; }
+bool silent() { return SYS.s.silent || SYS.s.dnd || SYS.s.volume == 0; }
 
 float midiFreq(int midi) {
   return 440.f * powf(2.f, (midi - 69) / 12.f);

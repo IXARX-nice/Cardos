@@ -1,6 +1,7 @@
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include "core/logic.h"
 #include <vector>
 #include <math.h>
@@ -92,6 +93,7 @@ private:
     _state = 2;
     AudioFX::err();
     if (_score > _best) _best = _score;
+    ScoreMgr::submit("flappy", _score);
   }
 
   void draw() {

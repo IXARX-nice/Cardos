@@ -1,6 +1,7 @@
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include <string.h>
 #include "core/i18n.h"
 
@@ -29,10 +30,12 @@ public:
           _g[3][3] == 2048 || _g[1][3] == 2048 || _g[2][3] == 2048 || _g[3][1] == 2048 || _g[3][2] == 2048 ||
           _g[1][1] == 2048 || _g[1][2] == 2048 || _g[2][1] == 2048 || _g[2][2] == 2048) {
         _won = true;
+        ScoreMgr::submit("2048", _score);
         AudioFX::notify();
       }
       if (!canMove()) {
         _lost = true;
+        ScoreMgr::submit("2048", _score);
         AudioFX::err();
       }
     }

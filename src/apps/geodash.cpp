@@ -1,6 +1,7 @@
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include "core/logic.h"
 #include <Preferences.h>
 #include <math.h>
@@ -198,6 +199,7 @@ private:
     if (!p.begin("cardos", false)) return;
     p.putInt("gd_best", _bestPct);
     p.end();
+    ScoreMgr::submit("geodash", _bestPct);
   }
 
   void crash() {

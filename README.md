@@ -26,8 +26,17 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
 | 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
 
+## 🆕 Nouveautés v2.0.0
+- **OTA GitHub & Archive M5Launcher (`/cardos/ota/`)** : vérification silencieuse de la dernière release GitHub dès la connexion Wi-Fi (badge `OTA` dans la barre d'état et le menu rapide `G0`). Téléchargement en streaming (`2 Ko`) avec contrôle d'intégrité **SHA-256** (`digest` GitHub) enregistré sous **`/cardos/ota/cardos-adv-<version>.bin`**. **Toutes les versions téléchargées sont conservées** afin de pouvoir choisir ou revenir sur une ancienne version directement dans **M5Launcher**.
+- **Flasher Web Serial (GitHub Pages)** : page statique `docs/index.html` (`esp-web-tools@10`) pour flasher les binaires de release depuis Chrome/Edge sans PlatformIO (`bootloader @ 0x0`, `partitions @ 0x8000`, `firmware @ 0x20000`).
+- **Noyau & Ergonomie** : mode **Ne pas déranger** (`DND`, toggle `d` dans `G0`), profils CPU **Eco / Normal / Perf** (`80 / 160 / 240 MHz`, `e` dans `G0`), **favoris épinglés** (touches `1`–`4`, épingler avec `p` sur le launcher), **presse-papiers circulaire** (5 entrées), **journal de boot/crash** (`/cardos/system/boot.log`), **sauvegarde & restauration** (`/cardos/system/backup.json`), **verrouillage PIN 4 chiffres** optionnel (SHA-256 salé) et **fuseaux horaires + DST**.
+- **Sécurité & BLE** : nouvelle app **Coffre 2FA** (`secvault` : générateur MDP `esp_random()`, **TOTP RFC 6238**, coffre **AES-256-CBC** `.txt`/`.enc`, analyseur de canaux Wi-Fi `1–14`) + inspecteur BLE (`i` : `MAC`, `RSSI`, `SVC`, `MFG`).
+- **Audio Lab, QR, Morse & Résistances** : nouvelle app **Audio Lab** (`audiolab` : spectre **FFT 64**, accordeur note/cents, sonomètre dB estimé + pic), nouvelle app **QR & Morse** (`toolkit` : QR Code V1–V3 vectoriel texte/URL/Wi-Fi + émetteur Morse bip/flash) et onglet **Résistances** 4/5 anneaux dans Convertisseur.
+- **Réseau Pro** : nouvelle app **Net Pro** (`netpro` : chat **ESP-NOW P2P** hors ligne, **Wake-on-LAN**, testeur **HTTP GET**, publisher **MQTT** minimal et **Météo Open-Meteo** sans clé API).
+- **CardScript étendu & Jeux** : API matérielles sandboxées (`i2c_scan/read/write`, `pin_mode`, `digital_read/write`, `pwm_write` limitées aux broches sûres `G1, G2, G13, G15`), nouvelles apps **Démineur** (`mines`), **Casse-Briques** (`breakout`) et tableau des **Scores** unifié (`scores`, branché sur les 7 jeux). **32 apps natives** au total, **100 % FR / EN / IT**.
+
 ## 🆕 Nouveautés v1.6.1
-- **Traduction intégrale 100 % FR / EN / IT** : audit complet de tout le code source (`core/`, `ui/` et les 25 apps natives + jeux + écosystème `.capp` + portail captif + descriptions dans `Apps` + modèles `Studio`). Ajout du helper zéro-allocation `L3(fr, en, it)` pour traduire dynamiquement tous les messages, toasts, onglets, boîtes de dialogue, menus contextuels et erreurs en temps réel.
+- **Traduction intégrale 100 % FR / EN / IT** : audit complet de tout le code source (`core/`, `ui/` et les 32 apps natives + jeux + écosystème `.capp` + portail captif + descriptions dans `Apps` + modèles `Studio`). Ajout du helper zéro-allocation `L3(fr, en, it)` pour traduire dynamiquement tous les messages, toasts, onglets, boîtes de dialogue, menus contextuels et erreurs en temps réel.
 - **Compatibilité police ASCII garantie** : nettoyage des tirets cadratins (`—`) et caractères accentués hors ASCII dans les chaînes affichées par `Font0`/`Font2`.
 
 ## 🆕 Nouveautés v1.6.0

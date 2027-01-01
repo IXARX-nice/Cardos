@@ -105,6 +105,13 @@ private:
     if (strcmp(id, "terminal") == 0) return L3("Console systeme locale", "Local system console", "Console di sistema");
     if (strcmp(id, "converter") == 0) return L3("Unites & bases DEC/HEX/BIN", "Units & DEC/HEX/BIN", "Unita e basi DEC/HEX/BIN");
     if (strcmp(id, "todo") == 0) return L3("Checklist persistante", "Persistent checklist", "Checklist salvata");
+    if (strcmp(id, "secvault") == 0) return L3("MDP, TOTP, AES, Canaux", "PW, TOTP, AES, Ch1-14", "PW, TOTP, AES, Canali");
+    if (strcmp(id, "audiolab") == 0) return L3("FFT, Accordeur, dB", "FFT, Tuner, dB meter", "FFT, Accord., fonometro");
+    if (strcmp(id, "toolkit") == 0) return L3("QR Code & Morse TX", "QR Code & Morse TX", "QR Code e Morse TX");
+    if (strcmp(id, "netpro") == 0) return L3("ESP-NOW, WoL, MQTT, Meteo", "ESP-NOW, WoL, MQTT, Wx", "ESP-NOW, WoL, MQTT, Meteo");
+    if (strcmp(id, "mines") == 0) return L3("Demineur classique", "Classic Minesweeper", "Prato fiorito classico");
+    if (strcmp(id, "breakout") == 0) return L3("Casse-briques retro", "Retro Breakout game", "Breakout retro");
+    if (strcmp(id, "scores") == 0) return L3("Tableau scores unifie", "Unified high scores", "Classifica unificata");
     if (strcmp(id, "settings") == 0) return L3("Systeme, themes, store", "System, themes, store", "Sistema, temi, store");
     return fallback;
   }

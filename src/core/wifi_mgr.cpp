@@ -1,3 +1,4 @@
+#include "core/ota_mgr.h"
 #include "core/wifi_mgr.h"
 #include "core/i18n.h"
 #include "core/storage.h"
@@ -308,7 +309,9 @@ void WifiManager::tick() {
       if (_pendingSave) saveNetwork(_pendingSsid, _pendingPass);
       if (!_ntpStarted) {
         _ntpStarted = true;
-        configTime(3600, 0, "pool.ntp.org", "time.google.com", "fr.pool.ntp.org");
+        configTime(0, 0, "pool.ntp.org", "time.google.com", "fr.pool.ntp.org");
+        SYS.applyTimezone();
+        if (!OTA_MGR.checkedOnce()) OTA_MGR.checkAsync();
       }
       toast("Wi-Fi: " + _activeSsid, 1600);
       AudioFX::ok();

@@ -36,3 +36,10 @@ AppBase* createScriptAppFromSource(const String& appName, const String& source,
 AppBase* createTerminalApp();
 AppBase* createConverterApp();
 AppBase* createTodoApp();
+AppBase* createSecVaultApp();
+AppBase* createAudioLabApp();
+AppBase* createToolkitApp();
+AppBase* createNetProApp();
+AppBase* createMinesweeperApp();
+AppBase* createBreakoutApp();
+AppBase* createScoresApp();

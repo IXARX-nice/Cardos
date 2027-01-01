@@ -230,6 +230,52 @@ bool drawAppIcon(const char* id, int cx, int cy, uint32_t fg, uint32_t bg) {
     c->fillCircle(cx, cy, 2, bg);
     return true;
   }
+  if (strcmp(id, "secvault") == 0) {
+    c->drawRoundRect(cx - 5, cy - 1, 10, 7, 2, fg);
+    c->drawCircle(cx, cy - 2, 3, fg);
+    c->fillCircle(cx, cy + 2, 1, fg);
+    return true;
+  }
+  if (strcmp(id, "audiolab") == 0) {
+    c->fillRect(cx - 6, cy, 2, 5, fg);
+    c->fillRect(cx - 3, cy - 4, 2, 9, fg);
+    c->fillRect(cx, cy - 6, 2, 11, fg);
+    c->fillRect(cx + 3, cy - 2, 2, 7, fg);
+    return true;
+  }
+  if (strcmp(id, "toolkit") == 0) {
+    c->drawRect(cx - 6, cy - 6, 5, 5, fg);
+    c->drawRect(cx + 1, cy - 6, 5, 5, fg);
+    c->drawRect(cx - 6, cy + 1, 5, 5, fg);
+    c->fillRect(cx + 2, cy + 2, 3, 3, fg);
+    return true;
+  }
+  if (strcmp(id, "netpro") == 0) {
+    c->drawCircle(cx, cy, 6, fg);
+    c->drawLine(cx - 6, cy, cx + 6, cy, fg);
+    c->drawEllipse(cx, cy, 3, 6, fg);
+    return true;
+  }
+  if (strcmp(id, "mines") == 0) {
+    c->fillCircle(cx, cy, 4, fg);
+    c->drawLine(cx - 6, cy, cx + 6, cy, fg);
+    c->drawLine(cx, cy - 6, cx, cy + 6, fg);
+    c->fillCircle(cx - 1, cy - 1, 1, bg);
+    return true;
+  }
+  if (strcmp(id, "breakout") == 0) {
+    c->fillRect(cx - 6, cy - 5, 5, 2, fg);
+    c->fillRect(cx + 1, cy - 5, 5, 2, fg);
+    c->fillCircle(cx, cy, 2, fg);
+    c->fillRoundRect(cx - 5, cy + 4, 10, 2, 1, fg);
+    return true;
+  }
+  if (strcmp(id, "scores") == 0) {
+    c->fillRect(cx - 6, cy + 1, 3, 5, fg);
+    c->fillRect(cx - 2, cy - 4, 4, 10, fg);
+    c->fillRect(cx + 3, cy - 1, 3, 7, fg);
+    return true;
+  }
   // Icone modulaire par defaut pour apps .capp
   c->drawRoundRect(cx - 5, cy - 5, 10, 10, 2, fg);
   c->fillCircle(cx, cy, 2, fg);

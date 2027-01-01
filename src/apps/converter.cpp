@@ -2,6 +2,7 @@
 #include "core/ui.h"
 #include "core/i18n.h"
 #include "core/audio.h"
+#include "core/logic2.h"
 #include <stdio.h>
 #include <math.h>
 
@@ -17,8 +18,16 @@ public:
   }
 
   void onUpdate(const InputState& in) override {
-    if (in.pTab)      { _cat = (_cat + 1) % 5; AudioFX::tabSwitch(); }
-    if (in.pShiftTab) { _cat = (_cat + 4) % 5; AudioFX::tabSwitch(); }
+    if (in.pTab)      { _cat = (_cat + 1) % 6; AudioFX::tabSwitch(); }
+    if (in.pShiftTab) { _cat = (_cat + 5) % 6; AudioFX::tabSwitch(); }
+    if (_cat == 5) {
+      if (in.pRight) { _rBand = (_rBand + 1) % 3; AudioFX::navTick(); }
+      if (in.pLeft)  { _rBand = (_rBand + 2) % 3; AudioFX::navTick(); }
+      if (in.pUp)    { _rVal[_rBand] = (_rVal[_rBand] + 1) % 10; AudioFX::navTick(); }
+      if (in.pDown)  { _rVal[_rBand] = (_rVal[_rBand] + 9) % 10; AudioFX::navTick(); }
+      draw();
+      return;
+    }
     double step = (_cat == 3) ? 1024.0 : 1.0;
     if (in.pRight) { _val += step; AudioFX::navTick(); }
     if (in.pLeft)  { _val -= step; AudioFX::navTick(); }
@@ -33,6 +42,8 @@ public:
 private:
   int _cat = 0; // 0=Long 1=Masse 2=Temp 3=Data 4=Bases
   double _val = 10.0;
+  int _rBand = 0;
+  int _rVal[3] = {1, 0, 2}; // 1k Ohm par defaut
 
   void drawRow(int y, const char* k, const char* v, uint32_t col) {
     const Theme& t = th();
@@ -49,8 +60,8 @@ private:
   void draw() {
     const Theme& t = th();
     clearBg();
-    const char* TABS[5] = {L3("Long", "Len", "Lung"), L3("Masse", "Mass", "Massa"), "Temp", L3("Oct.", "Data", "Dati"), "Base"};
-    drawTabBar(TABS, 5, _cat, CONTENT_Y + 1);
+    const char* TABS[6] = {L3("Long", "Len", "Lung"), L3("Masse", "Mass", "Massa"), "Temp", L3("Oct.", "Data", "Dati"), "Base", "Res"};
+    drawTabBar(TABS, 6, _cat, CONTENT_Y + 1);
     int y = CONTENT_Y + 21;
     char b1[32], b2[32], b3[32], b4[32];
 
@@ -88,6 +99,25 @@ private:
       drawRow(y + 18, L3("Kilooctets", "Kilobytes", "Kilobyte"), b2, t.text);
       drawRow(y + 36, L3("Megaoctets", "Megabytes", "Megabyte"), b3, t.secondary);
       drawRow(y + 54, "Bits", b4, t.tertiary);
+    } else if (_cat == 5) {
+      static const uint32_t RCOL[10] = {
+        0x111111, 0x8B4513, 0xE53935, 0xFB8C00, 0xFDD835,
+        0x43A047, 0x1E88E5, 0x8E24AA, 0x757575, 0xFFFFFF
+      };
+      // Corps resistance vectoriel
+      CANVAS->fillRect(34, y + 18, 172, 4, t.sub);
+      CANVAS->fillRoundRect(60, y + 6, 120, 28, 10, 0xD7B892);
+      for (int i = 0; i < 3; i++) {
+        int bx = 76 + i * 24;
+        CANVAS->fillRect(bx, y + 6, 10, 28, RCOL[_rVal[i] % 10]);
+        if (i == _rBand) CANVAS->drawRect(bx - 1, y + 5, 12, 30, t.primary);
+      }
+      CANVAS->fillRect(156, y + 6, 8, 28, 0xD4AF37);
+      double ohms = CardLogic2::resistorOhms(_rVal[0], _rVal[1], 0, _rVal[2], false);
+      char ob[32];
+      CardLogic2::formatOhms(ohms, ob, sizeof(ob));
+      drawRow(y + 42, L3("Valeur (+/-5%)", "Value (+/-5%)", "Valore (+/-5%)"), ob, t.primary);
+      drawRow(y + 60, L3("Anneau actif", "Active band", "Banda attiva"), _rBand == 0 ? "1" : (_rBand == 1 ? "2" : "Mult"), t.amber);
     } else {
       unsigned int v = (unsigned int)(_val < 0 ? 0 : _val);
       snprintf(b1, sizeof(b1), "%u", v);

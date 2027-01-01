@@ -122,6 +122,11 @@ void CardSystem::load() {
   s.brightness = p.getUChar("bright", s.brightness);
   s.volume = p.getUChar("vol", s.volume);
   s.silent = p.getBool("silent", s.silent);
+  s.dnd = p.getBool("dnd", s.dnd);
+  s.powerProfile = p.getUChar("pwr", s.powerProfile);
+  if (s.powerProfile > 2) s.powerProfile = 2;
+  s.tzIndex = p.getUChar("tz", s.tzIndex);
+  if (s.tzIndex > 5) s.tzIndex = 1;
   s.wifiAutoBoot = p.getBool("wboot", s.wifiAutoBoot);
   s.btOn = p.getBool("bton", s.btOn);
   s.ebookFont = p.getChar("ebookfont", s.ebookFont);
@@ -148,6 +153,9 @@ void CardSystem::save() {
   p.putUChar("bright", s.brightness);
   p.putUChar("vol", s.volume);
   p.putBool("silent", s.silent);
+  p.putBool("dnd", s.dnd);
+  p.putUChar("pwr", s.powerProfile);
+  p.putUChar("tz", s.tzIndex);
   p.putBool("wboot", s.wifiAutoBoot);
   p.putBool("bton", s.btOn);
   p.putChar("ebookfont", s.ebookFont);
@@ -185,6 +193,41 @@ void CardSystem::setVolume(uint8_t v) {
 
 void CardSystem::setSilent(bool v) {
   s.silent = v;
+  save();
+}
+
+void CardSystem::setDnd(bool v) {
+  s.dnd = v;
+  save();
+}
+
+void CardSystem::applyPowerProfile() {
+  uint32_t mhz = (s.powerProfile == 0) ? 80 : ((s.powerProfile == 1) ? 160 : 240);
+  setCpuFrequencyMhz(mhz);
+}
+
+void CardSystem::setPowerProfile(uint8_t prof) {
+  s.powerProfile = (prof > 2) ? 2 : prof;
+  applyPowerProfile();
+  save();
+}
+
+void CardSystem::applyTimezone() {
+  static const char* const TZ_STRS[6] = {
+    "UTC0",
+    "CET-1CEST,M3.5.0,M10.5.0/3",
+    "GMT0BST,M3.5.0/1,M10.5.0",
+    "EST5EDT,M3.2.0,M11.1.0",
+    "PST8PDT,M3.2.0,M11.1.0",
+    "JST-9"
+  };
+  setenv("TZ", TZ_STRS[s.tzIndex % 6], 1);
+  tzset();
+}
+
+void CardSystem::setTzIndex(uint8_t idx) {
+  s.tzIndex = idx % 6;
+  applyTimezone();
   save();
 }
 
@@ -410,7 +453,8 @@ String CardSystem::dateStr() {
 bool CardSystem::syncNtp(uint32_t timeoutMs) {
   if (!s.wifiOn) setWifi(true);
   if (WiFi.status() != WL_CONNECTED) return false;
-  configTime(3600, 0, "pool.ntp.org", "time.google.com", "fr.pool.ntp.org");
+  configTime(0, 0, "pool.ntp.org", "time.google.com", "fr.pool.ntp.org");
+  applyTimezone();
   uint32_t t0 = millis();
   while (millis() - t0 < timeoutMs) {
     if (clockValid()) return true;

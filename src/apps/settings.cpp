@@ -1,9 +1,12 @@
+#include <SD.h>
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/system.h"
 #include "core/i18n.h"
 #include "core/wifi_mgr.h"
 #include "core/storage.h"
+#include "core/ota_mgr.h"
+#include "core/extras.h"
 #include "core/audio.h"
 #include "ui/submenu.h"
 #include <WiFi.h>
@@ -65,6 +68,7 @@ public:
           if (_promptMode == 0) applyTimeInput();
           else if (_promptMode == 1) applyStoreUrl();
           else if (_promptMode == 2) applyWifiPass();
+          else if (_promptMode == 3) applyPinInput();
         }
         rebuildItems();
       }
@@ -92,6 +96,9 @@ public:
 
     if (_page == 2) { updateWifiHub(in); draw(); return; }
     if (_page == 3) { updateBtPage(in);  draw(); return; }
+    if (_page == 4) { updateOtaPage(in); draw(); return; }
+    if (_page == 5) { updateBackupPage(in); draw(); return; }
+    if (_page == 6) { updateLogPage(in); draw(); return; }
 
     rebuildItems();
     SubMenuResult r = _menu.update(in);
@@ -104,7 +111,7 @@ public:
       adjust(r.itemIdx, 1);
       rebuildItems();
     } else if (r.event == SubMenuEvent::ItemActivated) {
-      if (r.itemIdx <= 6) adjust(r.itemIdx, 1);
+      if (r.itemIdx <= 6 || r.itemIdx == 20 || r.itemIdx == 22) adjust(r.itemIdx, 1);
       else activate(r.itemIdx);
       rebuildItems();
     }
@@ -112,14 +119,15 @@ public:
   }
 
 private:
-  static constexpr int NITEMS = 19;
+  static constexpr int NITEMS = 26;
   SubMenu _menu;
   SubMenuItem _items[NITEMS];
   char _valBuf[NITEMS][28];
   TextPrompt _prompt;
   uint8_t _promptMode = 0;
   String _pendingWifiSsid;
-  int _page = 0; // 0=menu, 1=about, 2=wifi hub, 3=bt
+  int _page = 0; // 0=menu, 1=about, 2=wifi, 3=bt, 4=ota, 5=backup, 6=log
+  std::vector<OtaDownloadedBin> _otaBins;
   int _wifiTab = 0;
   int _subSel = 0, _subScroll = 0;
   bool _confirmFormat = false;
@@ -334,6 +342,15 @@ private:
     snprintf(_valBuf[16], 28, "%s", SYS.s.storeUrl.length() ? "URL" : "GitHub");
     snprintf(_valBuf[17], 28, CARDOS_VERSION);
     snprintf(_valBuf[18], 28, tr(StrId::SET_REBOOT));
+    snprintf(_valBuf[19], 28, "%s", OTA_MGR.hasUpdate() ? OTA_MGR.latestTag().c_str() : CARDOS_VERSION);
+    const char* pwrNames[3] = {"Eco 80M", "Norm 160M", "Perf 240M"};
+    snprintf(_valBuf[20], 28, "%s", pwrNames[SYS.s.powerProfile % 3]);
+    snprintf(_valBuf[21], 28, "%s", SYS.s.dnd ? "ON" : "OFF");
+    const char* tzNames[6] = {"UTC", "Paris", "London", "NY", "LA", "Tokyo"};
+    snprintf(_valBuf[22], 28, "%s", tzNames[SYS.s.tzIndex % 6]);
+    snprintf(_valBuf[23], 28, "%s", PinLock::isSet() ? "ON" : "OFF");
+    snprintf(_valBuf[24], 28, "JSON");
+    snprintf(_valBuf[25], 28, "LOG");
 
     _items[0]  = {tr(StrId::SET_LANG),     tr(StrId::SET_LANG_DESC),     "< >", _valBuf[0],  3, false, 0.f, th().primary};
     _items[1]  = {tr(StrId::SET_THEME),    tr(StrId::SET_THEME_DESC),    "< >", _valBuf[1],  3, false, 0.f, th().primary};
@@ -354,6 +371,13 @@ private:
     _items[16] = {tr(StrId::SET_STORE),    tr(StrId::SET_STORE_DESC),    "ENT", _valBuf[16], 0, false, 0.f, th().primary};
     _items[17] = {tr(StrId::SET_ABOUT),    tr(StrId::SET_ABOUT_DESC),    "ENT", _valBuf[17], 3, false, 0.f, 0};
     _items[18] = {tr(StrId::SET_REBOOT),   tr(StrId::SET_REBOOT_DESC),   "ENT", _valBuf[18], 0, false, 0.f, th().amber};
+    _items[19] = {L3("Mise a jour OTA", "OTA Update", "Aggiorn. OTA"), L3("GitHub -> /cardos/ota", "GitHub -> /cardos/ota", "GitHub -> /cardos/ota"), "ENT", _valBuf[19], 3, false, 0.f, OTA_MGR.hasUpdate() ? th().amber : th().primary};
+    _items[20] = {L3("Profil CPU", "CPU Profile", "Profilo CPU"), L3("80 / 160 / 240 MHz", "80 / 160 / 240 MHz", "80 / 160 / 240 MHz"), "< >", _valBuf[20], 3, false, 0.f, th().ok};
+    _items[21] = {L3("Ne pas deranger", "Do Not Disturb", "Non disturbare"), L3("Coupe bips & alarmes", "Mute beeps & alarms", "Silenzia bip/allarmi"), "ENT", _valBuf[21], 1, SYS.s.dnd, 0.f, th().tertiary};
+    _items[22] = {L3("Fuseau horaire", "Timezone (DST)", "Fuso orario"), L3("Heure locale auto", "Auto local time DST", "Ora locale DST auto"), "< >", _valBuf[22], 3, false, 0.f, 0};
+    _items[23] = {L3("Code PIN", "PIN Lock", "Codice PIN"), L3("4 chiffres au boot", "4-digit boot lock", "Blocco 4 cifre boot"), "ENT", _valBuf[23], 1, PinLock::isSet(), 0.f, th().amber};
+    _items[24] = {L3("Sauvegarde", "Backup Config", "Backup Config"), L3("backup.json sur SD", "backup.json on SD", "backup.json su SD"), "ENT", _valBuf[24], 3, false, 0.f, 0};
+    _items[25] = {L3("Journal systeme", "Boot / Crash Log", "Log di sistema"), L3("/cardos/system/boot.log", "/cardos/system/boot.log", "/cardos/system/boot.log"), "ENT", _valBuf[25], 3, false, 0.f, 0};
     _menu.configure("OS", tr(StrId::SET_TITLE), _items, NITEMS);
   }
 
@@ -365,6 +389,8 @@ private:
         toast(langName((Lang)v), 1000);
         break;
       }
+      case 20: SYS.setPowerProfile((uint8_t)((SYS.s.powerProfile + dir + 3) % 3)); AudioFX::navTick(); break;
+      case 22: SYS.setTzIndex((uint8_t)((SYS.s.tzIndex + dir + 6) % 6)); AudioFX::navTick(); break;
       case 1: {
         int v = ((int)SYS.s.theme + dir + THEME_COUNT) % THEME_COUNT;
         SYS.s.theme = (uint8_t)v;
@@ -449,6 +475,14 @@ private:
       case 16: _promptMode = 1; _prompt.open("URL index.json", SYS.s.storeUrl, false, 160); break;
       case 17: _page = 1; break;
       case 18: SYS.reboot(); break;
+      case 19: _page = 4; _subSel = 0; _subScroll = 0; _otaBins = OTA_MGR.listDownloaded(); break;
+      case 21: SYS.setDnd(!SYS.s.dnd); break;
+      case 23:
+        if (PinLock::isSet()) { PinLock::clearPin(); toast(L3("PIN retire", "PIN cleared", "PIN rimosso")); }
+        else { _promptMode = 3; _prompt.open(L3("Nouveau PIN (4 ch.)", "New PIN (4 digits)", "Nuovo PIN (4 cifre)"), "", true, 4); }
+        break;
+      case 24: _page = 5; break;
+      case 25: _page = 6; break;
       default: break;
     }
   }
@@ -588,10 +622,134 @@ private:
     drawFooterBar(tr(StrId::BT_FOOTER));
   }
 
+  void applyPinInput() {
+    String v = _prompt.value; v.trim();
+    bool ok = (v.length() == 4);
+    for (size_t i = 0; i < v.length(); i++) if (v[i] < '0' || v[i] > '9') ok = false;
+    if (ok && PinLock::setPin(v.c_str())) { toast(L3("PIN active", "PIN enabled", "PIN attivo")); AudioFX::ok(); }
+    else { toast(L3("4 chiffres requis", "4 digits required", "4 cifre richieste")); AudioFX::err(); }
+  }
+
+  void updateOtaPage(const InputState& in) {
+    if (in.pEsc) { if (OTA_MGR.downloading()) OTA_MGR.cancel(); _page = 0; AudioFX::back(); return; }
+    if (in.pressed('r')) { OTA_MGR.checkAsync(); AudioFX::click(); }
+    if (in.pEnter && !OTA_MGR.downloading()) {
+      if (OTA_MGR.hasUpdate()) OTA_MGR.startDownloadAsync();
+      else OTA_MGR.checkAsync();
+      AudioFX::ok();
+    }
+    if (in.pressed('b')) { SYS.reboot(); }
+    if (in.pDel && !_otaBins.empty() && _subSel < (int)_otaBins.size()) {
+      OTA_MGR.deleteDownloaded(_otaBins[_subSel].name);
+      _otaBins = OTA_MGR.listDownloaded();
+      if (_subSel >= (int)_otaBins.size() && _subSel > 0) _subSel--;
+      toast(L3("Version supprimee", "Version deleted", "Versione rimossa"));
+      AudioFX::back();
+    }
+    if (in.pDown && _subSel + 1 < (int)_otaBins.size()) { _subSel++; AudioFX::navTick(); }
+    if (in.pUp && _subSel > 0) { _subSel--; AudioFX::navTick(); }
+    if (!OTA_MGR.downloading() && OTA_MGR.progress() >= 0.99f) _otaBins = OTA_MGR.listDownloaded();
+  }
+
+  void drawOtaPage() {
+    const Theme& t = th();
+    clearBg();
+    cardOutlined(6, CONTENT_Y + 3, scrW() - 12, 42, t.surfaceContainer, OTA_MGR.hasUpdate() ? t.amber : t.outlineVariant, Shape::CARD);
+    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setTextColor(t.text);
+    char hdr[40];
+    if (OTA_MGR.checking()) snprintf(hdr, sizeof(hdr), "%s", L3("Verification GitHub...", "Checking GitHub...", "Controllo GitHub..."));
+    else if (OTA_MGR.downloading()) snprintf(hdr, sizeof(hdr), L3("Telechargement %d%%", "Downloading %d%%", "Scaricamento %d%%"), (int)(OTA_MGR.progress() * 100));
+    else if (OTA_MGR.hasUpdate()) snprintf(hdr, sizeof(hdr), L3("Dispo: %s (act. %s)", "New: %s (cur %s)", "Disp: %s (att %s)"), OTA_MGR.latestTag().c_str(), CARDOS_VERSION);
+    else snprintf(hdr, sizeof(hdr), L3("Actuelle: v%s", "Current: v%s", "Attuale: v%s"), CARDOS_VERSION);
+    CANVAS->drawString(hdr, 12, CONTENT_Y + 8);
+    CANVAS->setFont(&fonts::Font0);
+    if (OTA_MGR.downloading()) {
+      progressBar(12, CONTENT_Y + 26, scrW() - 24, 6, OTA_MGR.progress(), t.primary);
+      CANVAS->setTextColor(t.sub);
+      CANVAS->drawString(L3("SHA-256 -> /cardos/ota/", "SHA-256 -> /cardos/ota/", "SHA-256 -> /cardos/ota/"), 12, CONTENT_Y + 34);
+    } else if (OTA_MGR.lastErr().length()) {
+      CANVAS->setTextColor(t.danger);
+      CANVAS->drawString(OTA_MGR.lastErr().c_str(), 12, CONTENT_Y + 28);
+    } else {
+      CANVAS->setTextColor(t.ok);
+      CANVAS->drawString(L3("Archive M5Launcher: /cardos/ota/", "M5Launcher archive: /cardos/ota/", "Archivio M5Launcher: /cardos/ota/"), 12, CONTENT_Y + 28);
+    }
+    std::vector<String> labels;
+    for (auto& b : _otaBins) labels.push_back(b.name + "  " + STO.fmtSize(b.size));
+    if (labels.empty()) labels.push_back(L3("(aucun .bin telecharge)", "(no .bin downloaded)", "(nessun .bin scaricato)"));
+    _subScroll = drawMenuList(6, CONTENT_Y + 49, scrW() - 12, 12, labels, _subSel, _subScroll, t.primaryContainer, 18);
+    drawFooterBar(L3("ENT:MAJ  r:Verif  b:Reboot  DEL:Sup", "ENT:Upd  r:Chk  b:Reboot  DEL:Del", "ENT:Agg  r:Ctrl  b:Riav  DEL:Elim"));
+  }
+
+  void updateBackupPage(const InputState& in) {
+    if (in.pEsc) { _page = 0; AudioFX::back(); return; }
+    if (in.pEnter || in.pressed('e')) {
+      String err;
+      if (BackupMgr::exportAll(err)) { toast(L3("backup.json exporte !", "backup.json exported!", "backup.json esportato!")); AudioFX::ok(); }
+      else { toast(err); AudioFX::err(); }
+    }
+    if (in.pressed('i')) {
+      String err;
+      if (BackupMgr::importAll(err)) { toast(L3("Config restauree !", "Config restored!", "Config ripristinata!")); AudioFX::ok(); }
+      else { toast(err); AudioFX::err(); }
+    }
+  }
+
+  void drawBackupPage() {
+    const Theme& t = th();
+    clearBg();
+    cardOutlined(8, CONTENT_Y + 8, scrW() - 16, 76, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setTextColor(t.primary);
+    CANVAS->drawString(L3("Sauvegarde / Restauration", "Backup / Restore", "Backup / Ripristino"), 16, CONTENT_Y + 14);
+    CANVAS->setFont(&fonts::Font0);
+    CANVAS->setTextColor(t.text);
+    CANVAS->drawString(FILE_BACKUP, 16, CONTENT_Y + 36);
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString(L3("Wi-Fi, ordre, favoris, theme, langue", "Wi-Fi, order, favs, theme, lang", "Wi-Fi, ordine, pref, tema, lingua"), 16, CONTENT_Y + 50);
+    CANVAS->setTextColor(SD.exists(FILE_BACKUP) ? t.ok : t.amber);
+    CANVAS->drawString(SD.exists(FILE_BACKUP) ? L3("Fichier present sur SD", "Backup found on SD", "Backup presente su SD") : L3("Aucune sauvegarde", "No backup yet", "Nessun backup"), 16, CONTENT_Y + 64);
+    drawFooterBar(L3("ENT/e:Exporter  i:Importer  ESC:Retour", "ENT/e:Export  i:Import  ESC:Back", "ENT/e:Esporta  i:Importa  ESC:Ind."));
+  }
+
+  void updateLogPage(const InputState& in) {
+    if (in.pEsc) { _page = 0; AudioFX::back(); return; }
+    if (in.pDel) { BootLog::clear(); toast(L3("Journal efface", "Log cleared", "Log pulito")); AudioFX::back(); }
+  }
+
+  void drawLogPage() {
+    const Theme& t = th();
+    clearBg();
+    String txt = BootLog::readTail(420);
+    CANVAS->setFont(&fonts::Font0);
+    CANVAS->setTextColor(t.text);
+    int y = CONTENT_Y + 4;
+    if (txt.length() == 0) CANVAS->drawString(L3("(journal vide)", "(empty log)", "(log vuoto)"), 8, y);
+    else {
+      int pos = 0;
+      while (pos < (int)txt.length() && y < scrH() - 16) {
+        int nl = txt.indexOf('
+', pos);
+        String ln = (nl < 0) ? txt.substring(pos) : txt.substring(pos, nl);
+        char cb[44];
+        truncateText(ln.c_str(), scrW() - 14, cb, sizeof(cb));
+        CANVAS->drawString(cb, 6, y);
+        y += 10;
+        if (nl < 0) break;
+        pos = nl + 1;
+      }
+    }
+    drawFooterBar(L3("DEL:Effacer  ESC:Retour", "DEL:Clear  ESC:Back", "DEL:Pulisci  ESC:Indietro"));
+  }
+
   void draw() {
     if (_page == 1) drawAbout();
     else if (_page == 2) drawWifiHub();
     else if (_page == 3) drawBtPage();
+    else if (_page == 4) drawOtaPage();
+    else if (_page == 5) drawBackupPage();
+    else if (_page == 6) drawLogPage();
     else _menu.draw();
   }
 };

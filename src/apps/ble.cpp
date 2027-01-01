@@ -16,7 +16,7 @@ class BleApp : public AppBase {
 public:
   const char* title() const override { return "Bluetooth"; }
   bool wantsTextInput() const override { return _mode == 2 && _hidStarted; }
-  bool wantsEsc() const override { return true; }
+  bool wantsEsc() const override { return !_inspect; }
 
   void onEnter() override {
     SYS.s.btOn = true;
@@ -82,7 +82,7 @@ private:
   TaskHandle_t _scanTask = nullptr;
   bool _scannedOnce = false;
 
-  struct Dev { String name; int rssi = -127; String addr; };
+  struct Dev { String name; int rssi = -127; String addr; String mfgHex; String svcUuid; };
   std::vector<Dev> _devs;
   std::vector<Dev> _scanTmp;
   int _sel = 0, _scroll = 0;
@@ -127,6 +127,15 @@ private:
         dev.name = d.getName().length() ? String(d.getName().c_str()) : String(L3("(sans nom)", "(no name)", "(senza nome)"));
         dev.rssi = d.getRSSI();
         dev.addr = String(d.getAddress().toString().c_str());
+        if (d.haveManufacturerData()) {
+          std::string md = d.getManufacturerData();
+          char hx[4];
+          for (size_t k = 0; k < md.size() && k < 8; k++) {
+            snprintf(hx, sizeof(hx), "%02X", (uint8_t)md[k]);
+            dev.mfgHex += hx;
+          }
+        }
+        if (d.haveServiceUUID()) dev.svcUuid = String(d.getServiceUUID().toString().c_str()).substring(0, 18);
         self->_scanTmp.push_back(dev);
       }
     }
@@ -166,6 +175,7 @@ private:
     _scanTask = nullptr;
   }
 
+  bool _inspect = false;
   void updateScan(const InputState& in) {
     if (_scanning) return;
     int n = (int)_devs.size();
@@ -204,7 +214,9 @@ private:
   }
 
   void updateBeacon(const InputState& in) {
-    if (in.pEnter) {
+    if (in.pressed('i') && !_devs.empty()) { _inspect = !_inspect; AudioFX::click(); }
+      if (_inspect && in.pEsc) { _inspect = false; return; }
+      if (in.pEnter) {
       if (_advertising) { stopAdvertise(); toast(L3("Beacon arrete", "Beacon stopped", "Beacon fermato")); AudioFX::back(); }
       else { startBeacon(); toast(L3("iBeacon actif", "iBeacon active", "iBeacon attivo")); AudioFX::ok(); }
     }
@@ -289,8 +301,26 @@ private:
       }
       if (!_scannedOnce) labels.push_back(L3("ENT = lancer le scan", "ENT = start scan", "ENT = avvia scan"));
       else if (labels.empty()) labels.push_back(L3("(rien - ENT pour rescanner)", "(none - ENT to rescan)", "(nulla - ENT riscansiona)"));
-      _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
-      drawFooterBar(tr(StrId::FTR_BLE_SCAN));
+      if (_inspect && !_devs.empty() && _sel < (int)_devs.size()) {
+        const Dev& dv = _devs[(size_t)_sel];
+        cardOutlined(8, y0 + 2, scrW() - 16, 72, t.surfaceContainer, t.primary, Shape::CARD);
+        CANVAS->setFont(&fonts::Font2);
+        CANVAS->setTextColor(t.primary);
+        CANVAS->drawString(dv.name.c_str(), 14, y0 + 7);
+        CANVAS->setFont(&fonts::Font0);
+        CANVAS->setTextColor(t.text);
+        CANVAS->drawString((String("MAC: ") + dv.addr).c_str(), 14, y0 + 26);
+        char rb[32]; snprintf(rb, sizeof(rb), "RSSI: %d dBm (~%.1fm)", dv.rssi, distM(dv.rssi));
+        CANVAS->drawString(rb, 14, y0 + 37);
+        CANVAS->setTextColor(t.secondary);
+        CANVAS->drawString((String("SVC: ") + (dv.svcUuid.length() ? dv.svcUuid : String("--"))).c_str(), 14, y0 + 48);
+        CANVAS->setTextColor(t.sub);
+        CANVAS->drawString((String("MFG: ") + (dv.mfgHex.length() ? dv.mfgHex : String("--"))).c_str(), 14, y0 + 59);
+        drawFooterBar(L3("i/ESC:Fermer inspecteur", "i/ESC:Close inspector", "i/ESC:Chiudi ispettore"));
+      } else {
+        _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
+        drawFooterBar(L3("ENT:Scan  i:Details  Tab:Onglet", "ENT:Scan  i:Inspect  Tab:Tab", "ENT:Scan  i:Dettagli  Tab:Sch."));
+      }
     } else if (_mode == 1) {
       if (_advertising) drawPulseDot(scrW() / 2, 54, 4, t.primary, millis());
       CANVAS->setFont(&fonts::FreeSans9pt7b);

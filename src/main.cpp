@@ -7,6 +7,8 @@
 #include "core/system.h"
 #include "core/i18n.h"
 #include "core/wifi_mgr.h"
+#include "core/ota_mgr.h"
+#include "core/extras.h"
 #include "core/audio.h"
 #include "core/storage.h"
 #include "core/input.h"
@@ -315,6 +317,45 @@ void setup() {
   if (!SYS.s.langChosen) {
     waitForLanguageSelection();
   }
+  SYS.applyPowerProfile();
+  SYS.applyTimezone();
+  BootLog::recordBoot();
+  if (PinLock::isSet()) {
+    String entered;
+    while (true) {
+      M5Cardputer.update();
+      InputState tmp;
+      pollInput(tmp, true, false);
+      for (size_t i = 0; i < tmp.chars.length(); i++) {
+        char c = tmp.chars[i];
+        if (c >= '0' && c <= '9' && entered.length() < 4) entered += c;
+      }
+      if (tmp.pBackspace && entered.length() > 0) entered.remove(entered.length() - 1);
+      if (entered.length() == 4 || tmp.pEnter) {
+        if (PinLock::verify(entered.c_str())) { AudioFX::ok(); break; }
+        AudioFX::err();
+        entered = "";
+      }
+      const Theme& pt = th();
+      CANVAS->fillScreen(pt.surfaceContainerLowest);
+      CANVAS->setFont(&fonts::Font2);
+      CANVAS->setTextDatum(middle_center);
+      CANVAS->setTextColor(pt.primary);
+      CANVAS->drawString(L3("Code PIN", "PIN Code", "Codice PIN"), scrW() / 2, 42);
+      String dots;
+      for (int i = 0; i < 4; i++) dots += (i < (int)entered.length()) ? "* " : "_ ";
+      CANVAS->setFont(&fonts::Font4);
+      CANVAS->setTextColor(pt.text);
+      CANVAS->drawString(dots.c_str(), scrW() / 2, 74);
+      CANVAS->setFont(&fonts::Font0);
+      CANVAS->setTextColor(pt.sub);
+      CANVAS->drawString(L3("4 chiffres (0-9)", "4 digits (0-9)", "4 cifre (0-9)"), scrW() / 2, 108);
+      CANVAS->setTextDatum(top_left);
+      CANVAS->pushSprite(0, 0);
+      delay(20);
+    }
+    resetInputEdges();
+  }
   SYS.rebuildTheme();
   SYS.startBootWifi();
   REGISTRY.begin();
@@ -361,6 +402,7 @@ void loop() {
   SYS.updateDim();
   SYS.tickTimers();
   SYS.tickBootWifi();
+  OTA_MGR.tick();
   if (g0Clicked) {
     g_quick.toggle();
     g_in.consumeNav();

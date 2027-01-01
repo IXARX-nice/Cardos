@@ -92,6 +92,14 @@ struct ScriptHost {
   // Reseau (autorise seulement si permission wifi)
   virtual bool wifiOk() const { return false; }
   virtual std::string httpGet(const std::string& /*url*/) { return ""; }
+  // API materielle sandboxee (Grove G1/G2 & EXT G13/G15 uniquement)
+  virtual std::string i2cScan() { return ""; }
+  virtual int i2cRead(int /*addr*/, int /*reg*/) { return -1; }
+  virtual bool i2cWrite(int /*addr*/, int /*reg*/, int /*val*/) { return false; }
+  virtual void pinModeSafe(int /*pin*/, int /*mode*/) {}
+  virtual int digitalReadSafe(int /*pin*/) { return 0; }
+  virtual void digitalWriteSafe(int /*pin*/, int /*val*/) {}
+  virtual void pwmWriteSafe(int /*pin*/, int /*duty*/) {}
 };
 
 struct ExprParser;

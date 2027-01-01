@@ -1,6 +1,7 @@
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include <string.h>
 #include <stdio.h>
 #include "core/i18n.h"
@@ -103,6 +104,7 @@ private:
     _px = 3; _py = -1;
     if (collides(_piece, _px, _py + 1)) {
       _over = true;
+      ScoreMgr::submit("tetris", _score);
       AudioFX::err();
     }
   }

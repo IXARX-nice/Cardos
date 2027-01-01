@@ -18,6 +18,9 @@ struct Settings {
   uint8_t brightness = 200;
   uint8_t volume = 170;
   bool silent = false;
+  bool dnd = false;
+  uint8_t powerProfile = 2;     // 0=Eco 80MHz, 1=Norm 160MHz, 2=Perf 240MHz
+  uint8_t tzIndex = 1;          // 0=UTC, 1=CET/CEST, 2=UK, 3=US-E, 4=US-P, 5=JP
   bool wifiOn = false;
   bool wifiAutoBoot = false;
   bool btOn = false;
@@ -73,6 +76,11 @@ public:
   void setBrightness(uint8_t v);
   void setVolume(uint8_t v);
   void setSilent(bool v);
+  void setDnd(bool v);
+  void setPowerProfile(uint8_t prof);
+  void applyPowerProfile();
+  void setTzIndex(uint8_t idx);
+  void applyTimezone();
   void setDimTimeout(uint8_t sec);
   void setWifiAutoBoot(bool on);
   void setWallpaper(const String& path);

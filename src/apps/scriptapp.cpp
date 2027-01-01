@@ -1,5 +1,7 @@
 #include "apps/apps.h"
 #include "core/cardscript.h"
+#include "core/logic2.h"
+#include <Wire.h>
 #include "core/ui.h"
 #include "core/system.h"
 #include "core/storage.h"
@@ -184,6 +186,48 @@ public:
   bool wifiOk() const override {
     return (perms & CardApp::PERM_WIFI) && WiFi.status() == WL_CONNECTED;
   }
+  std::string i2cScan() override {
+    std::string out;
+    for (uint8_t a = 1; a < 127; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) {
+        char hb[8]; snprintf(hb, sizeof(hb), "%s%02X", out.empty() ? "" : ",", a);
+        out += hb;
+      }
+    }
+    return out;
+  }
+  int i2cRead(int addr, int reg) override {
+    Wire.beginTransmission((uint8_t)addr);
+    Wire.write((uint8_t)reg);
+    if (Wire.endTransmission(false) != 0) return -1;
+    if (Wire.requestFrom((uint8_t)addr, (uint8_t)1) != 1) return -1;
+    return Wire.read();
+  }
+  bool i2cWrite(int addr, int reg, int val) override {
+    Wire.beginTransmission((uint8_t)addr);
+    Wire.write((uint8_t)reg);
+    Wire.write((uint8_t)val);
+    return Wire.endTransmission() == 0;
+  }
+  void pinModeSafe(int pin, int mode) override {
+    if (!CardLogic2::isSafeScriptPin(pin)) return;
+    pinMode(pin, mode ? OUTPUT : INPUT);
+  }
+  int digitalReadSafe(int pin) override {
+    if (!CardLogic2::isSafeScriptPin(pin)) return 0;
+    return digitalRead(pin);
+  }
+  void digitalWriteSafe(int pin, int val) override {
+    if (!CardLogic2::isSafeScriptPin(pin)) return;
+    digitalWrite(pin, val ? HIGH : LOW);
+  }
+  void pwmWriteSafe(int pin, int duty) override {
+    if (!CardLogic2::isSafeScriptPin(pin)) return;
+    if (duty < 0) duty = 0; if (duty > 255) duty = 255;
+    analogWrite(pin, duty);
+  }
+
   std::string httpGet(const std::string& url) override {
     if (!wifiOk()) return "";
     if (url.compare(0, 7, "http://") != 0 && url.compare(0, 8, "https://") != 0) return "";

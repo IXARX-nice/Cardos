@@ -15,6 +15,7 @@ static void makeTree(fs::FS* fs, bool isSd) {
   fs->mkdir(DIR_EBOOKS);
   fs->mkdir(DIR_WALLS);
   fs->mkdir(DIR_SYSTEM);
+  fs->mkdir(DIR_OTA);
   if (isSd) {
     fs->mkdir(DIR_MUSIC);
     fs->mkdir(DIR_IR);

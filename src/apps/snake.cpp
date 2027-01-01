@@ -1,6 +1,7 @@
 #include "apps/apps.h"
 #include "core/ui.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include <vector>
 #include "core/i18n.h"
 
@@ -100,6 +101,7 @@ private:
   }
   void die() {
     _over = true;
+    ScoreMgr::submit("snake", _score);
     burst(_snake[0].x, _snake[0].y, th().danger);
     AudioFX::err();
   }

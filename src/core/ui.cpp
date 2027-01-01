@@ -2,6 +2,7 @@
 #include "core/i18n.h"
 #include "core/system.h"
 #include "core/wifi_mgr.h"
+#include "core/ota_mgr.h"
 #include "core/storage.h"
 #include "core/theme.h"
 #include "core/input.h"
@@ -129,11 +130,22 @@ void drawStatusBar(const char* title) {
     CANVAS->drawArc(rx - 4, 13, 6, 7, 225.f, 315.f, wifiConn ? wc : t.outlineVariant);
     rx -= 12;
   }
-  if (SYS.s.silent) {
+  if (SYS.s.dnd) {
+    drawBadge(rx - 22, 4, "DND", t.tertiary, contrastOn(t.tertiary));
+    rx -= 24;
+  } else if (SYS.s.silent) {
     CANVAS->setTextColor(t.amber);
     CANVAS->setTextDatum(middle_right);
     CANVAS->drawString("M", rx, STATUS_H / 2);
     rx -= 10;
+  }
+  if (SYS.s.powerProfile == 0 && rx > 92) {
+    drawBadge(rx - 22, 4, "ECO", t.ok, contrastOn(t.ok));
+    rx -= 24;
+  }
+  if (OTA_MGR.hasUpdate() && rx > 92) {
+    drawBadge(rx - 22, 4, "OTA", t.amber, contrastOn(t.amber));
+    rx -= 24;
   }
   if (SYS.s.kbdLock) {
     drawBadge(rx - 22, 4, "LCK", t.danger, t.surfaceContainerLowest);

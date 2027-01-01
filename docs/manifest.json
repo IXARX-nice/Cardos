@@ -1,0 +1,24 @@
+{
+  "name": "CardOS ADV",
+  "version": "2.0.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "https://github.com/IXARX-nice/Cardos/releases/download/v2.0.0/bootloader.bin",
+          "offset": 0
+        },
+        {
+          "path": "https://github.com/IXARX-nice/Cardos/releases/download/v2.0.0/partitions.bin",
+          "offset": 32768
+        },
+        {
+          "path": "https://github.com/IXARX-nice/Cardos/releases/download/v2.0.0/firmware.bin",
+          "offset": 131072
+        }
+      ]
+    }
+  ]
+}

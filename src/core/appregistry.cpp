@@ -203,6 +203,13 @@ void AppRegistry::begin() {
   registerNative("terminal",      "Terminal",   ">_", 0x38BDF8, "outil",   "Console systeme locale",    createTerminalApp);
   registerNative("converter",     "Convert",    "CV", 0xFBBF24, "outil",   "Unites & bases DEC/HEX/BIN",createConverterApp);
   registerNative("todo",          "Taches",     "TD", 0x4ADE80, "outil",   "Checklist persistante",     createTodoApp);
+  registerNative("secvault",      "Coffre 2FA", "2F", 0xF59E0B, "reseau",  "MDP, TOTP, AES, Canaux",    createSecVaultApp);
+  registerNative("audiolab",      "Audio Lab",  "AL", 0xA78BFA, "media",   "FFT, Accordeur, dB",        createAudioLabApp);
+  registerNative("toolkit",       "QR & Morse", "QR", 0x2DD4BF, "outil",   "QR Code & Morse TX",        createToolkitApp);
+  registerNative("netpro",        "Net Pro",    "NP", 0x60A5FA, "reseau",  "ESP-NOW, WoL, MQTT, Meteo", createNetProApp);
+  registerNative("mines",         "Demineur",   "MN", 0xFB7185, "jeu",     "Demineur classique",        createMinesweeperApp);
+  registerNative("breakout",      "CasseBr",    "CB", 0x34D399, "jeu",     "Casse-briques retro",       createBreakoutApp);
+  registerNative("scores",        "Scores",     "SC", 0xFBBF24, "jeu",     "Tableau scores unifie",     createScoresApp);
   registerNative("settings",      "Parametres", "*",  0xCBD5E1, "systeme", "Systeme, themes, store",    createSettingsApp);
 
   // Synchronise les manifests des apps systeme dans /cardos/application/<id>/

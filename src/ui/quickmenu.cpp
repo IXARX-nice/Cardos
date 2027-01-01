@@ -5,6 +5,7 @@
 #include "core/wifi_mgr.h"
 #include "core/audio.h"
 #include "core/theme.h"
+#include "core/ota_mgr.h"
 #include <stdio.h>
 
 static constexpr int TILE_COLS = 5;
@@ -244,6 +245,19 @@ QuickAction QuickMenu::update(const InputState& in) {
   }
 
   // --- Section 0 : Sliders LUM/VOL + Grille 5x2 Android ---
+  if (in.pressed('d')) {
+    SYS.setDnd(!SYS.s.dnd);
+    toast(SYS.s.dnd ? "DND ON" : "DND OFF", 1100);
+    AudioFX::ok();
+    return QuickAction::None;
+  }
+  if (in.pressed('e')) {
+    uint8_t np = (SYS.s.powerProfile + 1) % 3;
+    SYS.setPowerProfile(np);
+    toast(np == 0 ? "Eco 80MHz" : (np == 1 ? "Norm 160MHz" : "Perf 240MHz"), 1100);
+    AudioFX::ok();
+    return QuickAction::None;
+  }
   if (in.pDown) {
     if (_sel == 0) _sel = TILE_START + 1;
     else if (_sel == 1) _sel = TILE_START + 3;
@@ -563,7 +577,7 @@ void QuickMenu::draw() {
   int lvl = SYS.batteryLevel();
   if (lvl < 0) lvl = 0;
   char info[48];
-  snprintf(info, sizeof(info), "BAT %d%%  RAM %uK", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
+  snprintf(info, sizeof(info), "%s%sBAT %d%% %uK", OTA_MGR.hasUpdate() ? "OTA! " : "", SYS.s.dnd ? "DND " : "", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
   CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(middle_right);

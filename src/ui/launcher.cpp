@@ -6,6 +6,7 @@
 #include "core/system.h"
 #include "core/storage.h"
 #include "core/audio.h"
+#include "core/extras.h"
 #include <LittleFS.h>
 #include <math.h>
 #include <stdio.h>
@@ -160,6 +161,33 @@ int Launcher::update(const InputState& in) {
     setReorderMode(!_reorder);
     AudioFX::paneSwitch();
     return -1;
+  }
+
+  if (!_reorder && !_searching) {
+    // Raccourcis 1-4 : lance les apps favorites epinglees
+    for (int fi = 0; fi < FavMgr::MAX_FAVS; fi++) {
+      if (in.pressed((char)('1' + fi))) {
+        String favs[FavMgr::MAX_FAVS];
+        FavMgr::load(favs);
+        if (favs[fi].length()) {
+          const auto& vis = REGISTRY.visibleApps();
+          for (size_t vi = 0; vi < vis.size(); vi++) {
+            if (vis[vi].manifest.id == favs[fi].c_str()) {
+              AudioFX::ok();
+              return (int)vi;
+            }
+          }
+        }
+      }
+    }
+    // Touche p : epingler / desepingler l'app selectionnee
+    if (in.pressed('p') && n > 0) {
+      String id = apps[(size_t)filt[(size_t)_sel]].manifest.id.c_str();
+      bool added = FavMgr::toggle(id);
+      toast(added ? L3("Epingle (1-4)", "Pinned (1-4)", "Fissata (1-4)") : L3("Retire favoris", "Unpinned", "Rimossa pref."), 1100);
+      AudioFX::click();
+      return -1;
+    }
   }
 
   if (_reorder) {
@@ -334,6 +362,10 @@ void Launcher::draw() {
       CANVAS->setTextDatum(middle_center);
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("f?", w - 47, CONTENT_Y + 9);
+      CANVAS->fillRoundRect(w - 92, CONTENT_Y + 2, 31, 13, 6, t.surfaceContainerHigh);
+      CANVAS->drawRoundRect(w - 92, CONTENT_Y + 2, 31, 13, 6, t.outlineVariant);
+      CANVAS->setTextColor(t.primary);
+      CANVAS->drawString("1-4 p", w - 76, CONTENT_Y + 9);
       CANVAS->setTextDatum(middle_left);
     }
   }
