@@ -729,8 +729,7 @@ private:
     else {
       int pos = 0;
       while (pos < (int)txt.length() && y < scrH() - 16) {
-        int nl = txt.indexOf('
-', pos);
+        int nl = txt.indexOf('\n', pos);
         String ln = (nl < 0) ? txt.substring(pos) : txt.substring(pos, nl);
         char cb[44];
         truncateText(ln.c_str(), scrW() - 14, cb, sizeof(cb));
