@@ -1,140 +1,146 @@
-# AGENTS.md — Instructions pour les agents IA travaillant sur CardOS ADV
+# AGENTS.md — CardOS ADV
 
-> Lis ce fichier en premier. Il décrit le projet, ses contraintes matérielles
-> non négociables et les conventions à respecter avant de modifier le code.
+Guide de référence pour tout agent de code travaillant sur ce dépôt.
+Lire ce document avant toute modification structurelle.
 
-## 1. Le projet en une phrase
+## 1. Identité du projet
+- **Produit** : CardOS ADV (`v1.6.1`, API `1`) — mini-OS autonome **Material You 3** pour **M5Stack Cardputer ADV** (K132-Adv, Stamp-S3A), sans serveur ni interface Web.
+- **Stack** : PlatformIO · framework Arduino (`espressif32@6.9.0`, `m5stack-stamps3`) · `M5Cardputer@^1.1.1` · `M5Unified@^0.2.19` · `M5GFX@^0.2.26` · `IRremoteESP8266` · Bluedroid intégré.
+- **Cible** : ESP32-S3FN8 (**8 Mo flash, SANS PSRAM**, `board_build.arduino.memory_type = qio_qspi`, `240 MHz`).
+- **Dépôt** : `https://github.com/IXARX-nice/Cardos` (branche `main`, **format d'objets Git SHA-256**).
+- **Mémoire actuelle (`v1.6.1`)** : RAM `23,3 %` (`76 412 / 327 680 o`) · Flash `54,0 %` (`2 230 049 / 4 128 768 o`). Cibles de vigilance : garder **RAM < 30 %** et **Flash < 60 %**.
 
-**CardOS ADV** est un firmware autonome (sans interface Web) pour le
-**M5Stack Cardputer ADV** (K132-Adv, module Stamp-S3A / ESP32-S3FN8) :
-mini-OS type Material You / Pixel avec launcher, menu rapide global sur le
-bouton G0, et 18 applications intégrées (fichiers, notes, calculatrice, Wi-Fi,
-outils réseau, Bluetooth HID, sécurité défensive, IR, audio, GPIO, jeux, CHIP-8,
-e-book, paramètres). Code source en C++ Arduino-ESP32 sous PlatformIO, UI en
-français, écran 240×135.
-
-## 2. Contraintes matérielles ADV — NE PAS JAMAIS VIOLER
-
-Ces faits sont vérifiés dans la documentation officielle M5Stack ; les ignorer
-produit du code qui ne compile pas sur la cible ou ne fonctionne pas :
-
-| Contrainte | Détail | Conséquence obligatoire |
+## 2. Contraintes matérielles critiques
+| Élément | Réalité Cardputer ADV | Conséquence code |
 |---|---|---|
-| **Pas de PSRAM** | ESP32-S3FN8 : 8 Mo flash, aucune PSRAM | `qio_qspi`, jamais de buffers géants supposés en PSRAM |
-| **Partitions 8 Mo** | `partitions_8mb.csv` : factory 4 Mo + spiffs/LittleFS 3 Mo | Ne pas changer les offsets sans relire le fichier |
-| **IR TX uniquement** | GPIO44, aucun récepteur (pas d'apprentissage) | Lire des `.ir` Flipper, jamais supposer une réception IR |
-| **Audio ES8311** | Codec I2S partagé haut-parleur/micro | `Speaker.end()` avant `Mic.begin()` et inversement |
-| **Bouton G0** | GPIO0 = BtnA = strap BOOT/download | G0 au runtime = menu rapide ; ne jamais le bloquer durablement |
-| **Clavier TCA8418** | Flèches = Fn+`;` `,` `.` `/` (déjà traduites par M5Cardputer) | Utiliser `InputState` (core/input.h), pas les codes bruts |
-| **Écran 240×135** | ST7789V2, sprite plein écran `M5Canvas` | Dessiner sur `*CANVAS`, jamais directement sur `Display` |
-| **Grove / EXT** | Grove SCL=G1 SDA=G2 ; UART EXT TX=G13 RX=G15 | Voir `config.h` pour tous les pins |
-| **Stockage partagé Android (dev)** | Pas de symlinks ni bit exécutable sur `/storage/emulated/0` | Scripts via `sh script.sh` |
+| **Mémoire** | ESP32-S3FN8, **0 o PSRAM** | `qio_qspi` obligatoire ; pas de gros buffers persistants (`CANVAS` 240×135×2 ≈ 65 Ko) |
+| **microSD** | SPI2 (`CS=12, MOSI=14, MISO=39, SCK=40`) | Tous les dossiers système vivent **exclusivement** sous `SD:/cardos/` ; boot bloquant si SD absente |
+| **IR** | **TX uniquement** (`GPIO44`), aucun récepteur | Lecture de `.ir` Flipper + TV-B-Gone TX ; ne jamais supposer une réception IR |
+| **Audio ES8311** | Codec I2S partagé speaker/mic (`ASDOUT` = **GPIO46**) | `Speaker.end()` avant `Mic.begin()` et inversement ; délai stabilisation ~50 ms ; double-buffer `isRecording()` + filtre DC + détection flatline |
+| **Bouton G0** | `GPIO0` = `BtnA` = strap BOOT/download | Appui court runtime = `QuickMenu` global ; réveil écran sans action parasite ; ne jamais bloquer durablement |
+| **Clavier TCA8418** | Flèches = `Fn` + `;` `,` `.` `/` (traduites par M5Cardputer) | Toujours passer par `InputState` (`include/core/input.h`), jamais les codes bruts |
+| **Écran 240×135** | ST7789V2, sprite plein écran `M5Canvas` | Dessiner **exclusivement** sur `*CANVAS`, jamais directement sur `Display` |
+| **Batterie** | ADC direct `GPIO10` (`VBAT/2`) | Estimation indicative sous charge (`SYS.batteryLevel()` / `batteryVoltageMv()`) |
+| **Grove / EXT** | Grove I2C : `SCL=G1, SDA=G2` · UART EXT : `TX=G13, RX=G15` | Centraliser tous les pins dans `include/config.h` |
+| **RGB / Backlight** | `GPIO38` partagé | Géré via `SYS.applyBrightness()` / `SYS.s.torch` |
 
-## 3. Build & vérification
-
+## 3. Build, tests hôte & vérification
 ```bash
 pio run                  # compilation (env: cardputer-adv)
 pio run -t upload        # flash (mode download ADV : switch OFF + G0 maintenu + USB)
 pio device monitor       # logs série 115200
 ```
+- **Partitions (`partitions_8mb.csv`)** — **ne jamais modifier les offsets** :
+  - `nvs @ 0x9000` (`0x5000`) · `otadata @ 0xE000` (`0x2000`) · `phy_init @ 0x10000` (`0x1000`)
+  - **`factory @ 0x20000` (`0x3F0000`, ~4 Mo)** · `spiffs @ 0x410000` (`0x300000`, LittleFS 3 Mo) · `coredump @ 0x710000` (`0xF0000`)
+- **Flash manuel** : `bootloader.bin @ 0x0`, `partitions.bin @ 0x8000`, `firmware.bin @ 0x20000` (vérifier `partitions_8mb.csv`).
+- **CI GitHub Actions (`.github/workflows/build.yml`)** : référence de build. Comme le dépôt utilise le format **SHA-256**, `actions/checkout` échoue — **conserver impérativement le téléchargement via l'API tarball GitHub**. L'artifact `cardos-adv-firmware` publie `bootloader.bin`, `partitions.bin` et `firmware.bin`.
+- **Tests unitaires hôte (C++11 pur)** : avant tout push touchant `i18n`, `logic`, `capp` ou `cardscript`, compiler et exécuter sur hôte avec :
+  ```bash
+  g++ -std=c++11 -Wall -Wextra -Werror -Iinclude <test.cpp> src/core/i18n.cpp -o /tmp/test && /tmp/test
+  ```
+  (Tester notamment : `L3()` en FR/EN/IT, les **168 `StrId`** non vides et ASCII purs avec `\n` autorisé, `CardLogic::*`, et `capp.h`).
 
-- La CI GitHub Actions (`.github/workflows/build.yml`) compile à chaque push et
-  publie `firmware.bin` en artifact. **C'est la vérification de référence** quand
-  la machine de dev n'a pas PlatformIO (cas du développement sur téléphone).
-- Flash manuel si besoin : `bootloader.bin @0x0`, `partitions.bin @0x8000`,
-  `firmware.bin @0x10000`.
-- Aucun test unitaire n'existe sur la cible : valider = compilation propre +
-  comportement cohérent des apps sur les zones CONTENT_Y..DISP_H.
-
-## 4. Arborescence
-
+## 4. Arborescence réelle (`v1.6.1`)
+```text
+platformio.ini                   # env cardputer-adv (m5stack-stamps3, qio_qspi, 8 Mo)
+partitions_8mb.csv               # factory 4 Mo (@0x20000) + LittleFS 3 Mo (@0x410000)
+.github/workflows/build.yml      # build CI via API tarball GitHub (SHA-256 safe)
+README.md                        # documentation utilisateur + changelog
+AGENTS.md                        # ce guide
+include/
+  config.h                       # version, pins ADV, URL Store, chemins /cardos/*
+  core/
+    app.h                        # contrat AppBase (onEnter/onUpdate/onExit/wantsEsc/fullscreen)
+    appregistry.h                # AppRegistry : 25 apps natives + scripts .capp dynamiques
+    anim.h                       # courbes d'animation / transitions fluides
+    audio.h                      # AudioFX : SFX non-bloquants (respecte mode silencieux)
+    capp.h                       # format ZIP .capp (STORE/DEFLATE) + sécurité path-traversal (C++11 pur)
+    capp_fs.h                    # lecture/installation/export .capp sur SD
+    cardscript.h                 # moteur CardScript (C++11 pur, sandbox, watchdog)
+    i18n.h                       # Lang (FR/EN/IT), 168 StrId, g_osLang, helper inline L3(fr,en,it)
+    input.h                      # InputState normalisé (fronts pXxx, pressed, held, chars)
+    logic.h                      # logique pure testable hôte (dim timeout, etc.)
+    storage.h                    # Storage : SD SPI2 + LittleFS helpers, SD-only /cardos/
+    system.h                     # CardSystem : NVS, ScreenPower, langue, batterie, NTP, BMP shot
+    taskmgr.h                    # TaskManager : app active, tâches de fond, services (G0)
+    theme.h                      # Material You 3 tonal (M3Style, generateMonetTheme, seed wallpaper)
+    ui.h                         # CANVAS sprite, statusBar, drawFooterBar, toast, TextPrompt, widgets
+    wavplayer.h                  # WavStreamer triple-buffer pour lecture WAV sans glitch
+    wifi_mgr.h                   # WifiManager : auto-boot, scan async, /cardos/system/wifi.txt
+  ui/
+    appicons.h                   # 25 icônes vectorielles Material You + icône .capp
+    launcher.h                   # grille réordonnable, recherche ('f'), pagination fluide
+    quickmenu.h                  # centre de contrôle G0 (5×2 tuiles + sliders + Tâches intégrées)
+    submenu.h                    # SubMenu split-pane réutilisable (Settings, Files, Apps, Studio)
+  apps/apps.h                    # fabriques createXxxApp()
+src/
+  main.cpp                       # boot HyperOS 2 ("card.Os"), check SD bloquant, choix langue 1er boot, boucle
+  core/*.cpp                     # implémentations noyau
+  ui/*.cpp                       # appicons, launcher, quickmenu, submenu
+  apps/                          # 25 apps natives + scriptapp.cpp (runtime .capp)
+    files.cpp, notes.cpp, calc.cpp, clock.cpp, todo.cpp, converter.cpp, terminal.cpp,
+    ebook.cpp, audio.cpp, nettools.cpp, ble.cpp, pentest.cpp, ir.cpp, gpio.cpp,
+    snake.cpp, tetris.cpp, flappy.cpp, geodash.cpp, game2048.cpp, chip8.cpp,
+    appmanager.cpp, appinstaller.cpp, appstore.cpp, appstudio.cpp, settings.cpp, scriptapp.cpp
+store/
+  index.json                     # catalogue App Store
+  src/<id>/                      # sources (manifest.json + main.card)
+  packages/*.capp                # paquets précompilés (compteur-neon, des-rpg, esquive)
 ```
-platformio.ini                  # env cardputer-adv (m5stack-stamps3)
-partitions_8mb.csv              # 8 Mo : factory 4 Mo + LittleFS 3 Mo
-include/config.h                # pins ADV + dossiers SD (ne pas dupliquer ces constantes)
-include/core/
-  app.h                         # AppBase : onEnter / onUpdate / onExit (contrat de toutes les apps)
-  theme.h                       # 5 thèmes Material You + easing cubique
-  system.h                      # CardSystem : réglages NVS, batterie, NTP, screenshot BMP
-  input.h                       # InputState normalisé (fronts montants pXxx, chars, états maintenus)
-  audio.h                       # AudioFX : sons synthétisés non-bloquants (Speaker M5Unified)
-  storage.h                     # Storage : SD SPI2 + LittleFS, helpers FS
-  ui.h                          # CANVAS sprite, statusBar, toast, TextPrompt, widgets
-include/ui/ launcher.h quickmenu.h
-include/apps/apps.h             # fabriques createXxxApp()
-src/main.cpp                    # boot, boucle, G0 global, torche, verrou clavier
-src/core/*.cpp src/ui/*.cpp     # implémentations noyau + launcher + menu rapide
-src/apps/<app>.cpp              # une app par fichier (18 apps)
-```
 
-## 5. Conventions de code (à suivre pour tout ajout)
+## 5. Conventions de code impératives
 
-1. **Nouvelle app** = classe dérivant `AppBase` dans `src/apps/<nom>.cpp` +
-   fabrique `createXxxApp()` déclarée dans `include/apps/apps.h` + entrée dans
-   `buildAppRegistry()` (`src/ui/launcher.cpp`, tuile colorée + glyphe 1–2 car.).
-2. **Cycle de vie strict** : ressources allouées dans `onEnter()` (ou au premier
-   usage), **tout libérer dans `onExit()`/destructeur** (buffers `malloc`, fichiers
-   ouverts, modes radio/promiscuous, tâches). L'app suivante doit retrouver une RAM propre.
-3. **Rendu** : dessiner uniquement sur `*CANVAS` (sprite), zone utile
-   `CONTENT_Y` (22) → `scrH()`. La barre de statut est dessinée par `main` —
-   sauf apps `fullscreen()` qui dessinent plein écran.
-4. **Entrées** : passer par `InputState` — `pUp/pDown/...` (fronts), `pressed('a')`,
-   `held('w')`, `chars` pour le texte. **Esc** quitte l'app par défaut
-   (`wantsEsc()`), sauf quand un prompt/éditeur le consomme.
-5. **Thème** : utiliser `th()` et les couleurs du thème courant ; rayons d'angle
-   généreux (12–18 px), `fillRoundRect`, easing `easeOutCubic/easeOutBack`.
-6. **Texte UI en français**, identifiants de code en anglais ou franco-anglais
-   cohérent avec le fichier modifié. Polices sûres : `fonts::Font2`, `Font4`,
-   `FreeSans9pt7b`, `FreeSans12pt7b` (éviter les variantes non vérifiées).
-7. **Sons** : passer par `AudioFX` (respecte le mode silencieux) ; ne pas appeler
-   `Speaker.tone` directement sauf cas justifié (piano = canal 6, lecture = canal 5).
-8. **Prompt texte** : réutiliser `TextPrompt` (ui.h) plutôt que d'écrire un nouveau système de saisie.
-9. **Persistance** : réglages globaux dans `CardSystem` (NVS `cardos`) ;
-   fichiers utilisateur sous les dossiers de `config.h` (`/notes`, `/ir`, `/roms`…).
-10. **Sécurité** : l'app Sécurité est **défensive** (détection passive, AP propre).
-    Ne pas ajouter d'injection de trames (deauth/beacon flooding). Pas de secret
-    en dur dans le code (mots de passe Wi-Fi par défaut = démo locale uniquement).
+### A. Architecture & Cycle de vie
+1. **Ajouter une app native** : classe dérivant `AppBase` dans `src/apps/<nom>.cpp` + fabrique `createXxxApp()` dans `include/apps/apps.h` + enregistrement `registerNative(...)` dans `src/core/appregistry.cpp` + nom traduit dans `appDisplayName()` (`src/core/i18n.cpp`) + résumé traduit dans `appDisplaySummary()` (`src/apps/appmanager.cpp`) + icône vectorielle dédiée dans `src/ui/appicons.cpp`.
+2. **Cycle de vie strict** : allouer dans `onEnter()` (ou au premier usage), **tout libérer dans `onExit()` / destructeur** (buffers `malloc`, fichiers ouverts, tâches FreeRTOS, serveurs HTTP, modes radio/promiscuous, codec audio).
+3. **Entrées** : utiliser `InputState` (`pUp/pDown/...`, `pressed('a')`, `held('w')`, `chars`). `Esc` quitte l'app sauf si un prompt/éditeur le consomme.
+4. **Menu rapide `G0` & Tâches** : le `TaskManager` (`core/taskmgr.h/cpp`) est intégré directement dans la section inférieure du `QuickMenu` (pas d'app séparée). Ne pas recréer d'app Wi-Fi dédiée : **tout le Wi-Fi est unifié dans `Paramètres > Wi-Fi`**.
+5. **Stockage & Boot SD** : `STO.defaultFs()` pointe sur `SD` lorsque montée. **Ne pas dupliquer `/cardos/` dans LittleFS** — sans carte SD au démarrage, `main.cpp` affiche un écran bloquant jusqu'à insertion. Les réseaux Wi-Fi enregistrés vivent dans `SD:/cardos/system/wifi.txt` (format `ssid\tpass`).
+
+### B. Internationalisation 100 % FR / EN / IT (OBLIGATOIRE)
+1. **Zéro texte utilisateur en dur** : tout texte visible (titres, onglets, toasts, dialogues, menus contextuels, erreurs, barres d'aide, portail captif, descriptions) **doit** passer par `tr(StrId::...)` (`include/core/i18n.h`) ou le helper zéro-allocation `L3("fr", "en", "it")`.
+2. **INTERDICTION absolue** : ne **jamais** placer `L3(...)` dans un tableau `static const char* const[]` (la langue serait figée au premier appel). Utiliser soit un tableau local non-`static`, soit une fonction `switch`, soit une affectation à l'ouverture (comme `FilesApp::openContextMenu()`).
+3. **ASCII pur obligatoire** : les polices LovyanGFX `Font0` et `Font2` sont strictement ASCII (`0x20–0x7E`). Ne **jamais** mettre d'accents (`é`, `è`, `à`, `ù`) ni de tirets cadratins (`—`) dans `i18n.cpp` ou `L3(...)` ; utiliser des équivalents ASCII (`e`, `a`, `u`, `-`).
+4. **Longueur `240×135`** : garder les traductions EN et IT aussi compactes (ou plus courtes) que FR pour éviter tout débordement, en particulier dans `drawFooterBar(...)` et le `QuickMenu`.
+5. **Premier démarrage** : tant que `SYS.s.langChosen == false` (NVS `langset`), `main.cpp` affiche `waitForLanguageSelection()` avec drapeaux vectoriels FR/EN/IT. Changement instantané à chaud via `Paramètres > Langue` (`SYS.setLang()`).
+6. Toujours `#include "core/i18n.h"` dans tout fichier appelant `tr(...)` ou `L3(...)`.
+
+### C. UI Material You 3, Écran & Alimentation
+1. **Rendu** : dessiner exclusivement sur `*CANVAS` (zone utile `CONTENT_Y = 22` → `scrH() = 135`). Utiliser les tokens du thème actif `th()` (`surfaceContainerLowest/Low/High/Highest`, `primary`, `primaryContainer`, `onPrimaryContainer`, `secondary`, `tertiary`, `text`, `sub`, `outlineVariant`, `ok`, `amber`, `danger`) et les rayons `Shape::*`.
+2. **Barre de statut** (`src/core/ui.cpp`) : le titre est décalé dynamiquement après la largeur réelle de l'heure (`titleX = 6 + clockW + 12`) et tronqué avant les icônes de télémétrie (`rx`). Ne jamais hardcoder de position `x` fixe pour le titre.
+3. **Barres d'aide** : toujours utiliser `drawFooterBar(...)` (bandeau opaque standardisé de `12 px` en bas de l'écran) pour éviter tout mélange de texte avec le contenu des listes.
+4. **Machine à états `ScreenPower`** (`include/core/system.h`) : `Active` → (après `dimTimeoutSec`) → `DimHud` (veille HUD avec pilule `BAT XX%` + heure) → (**5 secondes plus tard**) → `ScreenOff`. La tuile `Veille` de `G0` appelle `enterStandby()`. **N'importe quelle touche ou `G0` réveille uniquement l'écran (`wakeScreen()`) en consommant la touche sans action parasite.**
+5. **Audio** : utiliser `AudioFX` (respecte `SYS.s.silent`). Sur Cardputer ADV, préserver impérativement le correctif `GPIO46` (`ASDOUT`), la bascule propre Speaker ↔ Mic et les délais de stabilisation ES8311.
+
+### D. Sécurité & Défense
+- L'app `Sécurité` (`src/apps/pentest.cpp`) est strictement **défensive** (détection passive de trames, AP de démonstration local, test local de force de mot de passe). **Ne jamais ajouter d'injection de trames (deauth/beacon flood).**
+- **Jamais de secret ni de token GitHub** dans le code, les commits, `.git/config`, ou la sortie chat. Utiliser uniquement des headers d'autorisation éphémères (`git -c http.https://github.com/.extraheader=...` / `Authorization: Bearer`).
 
 ## 6. Pièges connus
+- **`<SD.h>` avant M5GFX** : `M5Canvas::drawBmpFile/drawJpgFile/drawPngFile` exigent `<SD.h>` inclus avant `<M5Cardputer.h>` / M5GFX (déjà garanti dans `core/ui.h` — ne pas casser l'ordre).
+- **SubMenu API** : `SubMenu` expose `configure(...)`, `setEmbedded(...)`, `setSplitWidth(...)`, `setPane(...)`, `setActions(...)`, `SubMenuResult` et `SubMenuEvent` (il n'existe **pas** de `reset()` ni de `SubMenuAction`).
+- **BLE** : utiliser `BLEDevice::deinit()` + `init("CardputerADV")` pour basculer scan / beacon / HID ; `SYS.s.btOn` est un indicateur système découplé.
+- **SRAM limitée (sans PSRAM)** : éviter les allocations heap répétées dans les boucles de rendu ; préférer buffers pile + `snprintf`.
+- **Dépôt Git SHA-256** :
+  - L'API GitHub Releases exige le **SHA complet 64 caractères** (`git rev-parse HEAD`) pour `target_commitish`.
+  - Lors du téléchargement d'artifacts GitHub Actions en Python (`urllib`), **supprimer le header `Authorization` sur redirection** (Azure Blob renvoie HTTP 401 sinon).
+- **Stockage Android (Termux)** : `git config --global --add safe.directory <chemin>` pour éviter *dubious ownership*.
 
-- `M5Canvas::drawJpgFile/drawPngFile/drawBmpFile` exigent `<SD.h>` inclus **avant**
-  M5GFX — c'est fait dans `core/ui.h`, ne pas casser l'ordre d'inclusion.
-- Le sprite fait 240×135×2 ≈ 65 Ko : ne pas créer de gros buffers temporaires
-  sans les libérer (SRAM limitée, pas de PSRAM).
-- `BLEDevice::deinit()` + `init()` pour basculer scan/HID ; ne pas appeler
-  `SYS.setBt(false)` comme seul « arrêt » BLE (le flag est découplé volontairement).
-- Git sur stockage partagé Android : exception « dubious ownership » →
-  `git config --global --add safe.directory <chemin-du-projet>` avant tout git.
-- `pio run` depuis le téléphone : voir `GUIDE-COMPILATION-TELEPHONE.md`
-  (GitHub Actions = référence ; Termux possible mais lent).
+## 7. Écosystème `.capp` & `/cardos/`
+- **Arborescence unique `SD:/cardos/`** : `application/`, `download/`, `music/`, `ir/`, `roms/`, `notes/`, `ebooks/`, `screenshots/`, `wallpapers/`, `photos/`, `system/` (inclut `wifi.txt`).
+- **Format `.capp`** (`include/core/capp.h`) : ZIP standard (`STORE` / `DEFLATE`), `manifest.json` + `main.card`, taille max `128 Ko`, validation anti path-traversal (`isSafeAppId`, `isSafeArchiveEntry`).
+- **`AppStore`** télécharge exclusivement dans `/cardos/download/<id>-<ver>.capp` (via `.part` puis rename atomique) depuis `STORE_DEFAULT_URL` (modifiable dans `Paramètres > URL Store`).
+- **`AppInstaller`** liste exclusivement `SD:/cardos/download/*.capp`.
+- **`AppRegistry`** unifie les **25 apps natives** (manifests synchronisés sous `/cardos/application/<id>/`) et les scripts `.capp` chargés dynamiquement par `reload()`.
+- **`CardScript`** (`core/cardscript.h/cpp`) : C++11 pur, watchdog `opLimit = 25000`, stockage sandbox `<appDir>/data/`, HTTP réservé à `PERM_WIFI`.
+- **Ajouter une app Store** : créer `store/src/<id>/manifest.json` (`type: "script"`, `apiVersion: 1`) + `main.card`, empaqueter dans `store/packages/<id>-<ver>.capp`, mettre à jour `store/index.json` (URL raw + `sizeBytes`), tester en C++11 pur sur hôte.
 
-## 7. Flux de travail git
-
-- Branche principale : `main`. Commits atomiques, messages courts (FR ou EN, impératif).
-- Ne jamais committer : `.pio/`, fichiers `.bin` compilés, tokens/secrets.
-- Après push, vérifier le run Actions ; en cas d'erreur de compilation, corriger
-  avant tout nouveau push fonctionnel.
-
-## 8. État et limites connues
-
-- Pas de décodeur MP3 (lecture WAV uniquement, via `Speaker.playWav`).
-- Estimation batterie par tension (`M5.Power`) : indicative sous charge.
-- Horloge à `--:--` tant que le NTP n'a pas synchronisé (Wi-Fi requis).
-- BLE HID = clavier seul (pas de souris/multimédia), appairage à refaire après reboot.
-- Détails produit et raccourcis : voir `README.md`.
-
-## 9. Écosystème `.capp` & dossier unique `/cardos/` (v1.2.0)
-- **Racine unique** : au démarrage, `STO.begin()` crée exclusivement `/cardos/` à la racine (avec `application/`, `download/`, `music/`, `ir/`, `roms/`, `notes/`, `ebooks/`, `screenshots/`, `wallpapers/`, `photos/`, `system/`) et migre les anciens dossiers racine.
-- **Format `.capp`** (`include/core/capp.h` — pure C++11, testable sur hôte) : ZIP standard (`STORE` méthode 0 et `DEFLATE` méthode 8), `manifest.json` + point d'entrée `main.card` + garde-fous anti path-traversal (`isSafeAppId`, `isSafeArchiveEntry`).
-- **Règles impératives** :
-  - `AppStore` (`src/apps/appstore.cpp`) télécharge **exclusivement** dans `/cardos/download/<id>-<ver>.capp` (via `.part` puis rename). L'URL par défaut (`STORE_DEFAULT_URL`) est modifiable dans `Parametres > URL Store`.
-  - `AppInstaller` (`src/apps/appinstaller.cpp`) liste **exclusivement** `SD:/cardos/download/*.capp`.
-  - `AppRegistry` (`include/core/appregistry.h` / `src/core/appregistry.cpp`) unifie les 23 apps natives Flash (avec leurs `manifest.json` synchronisés sous `/cardos/application/<id>/`) et les apps `.capp` script découvertes dynamiquement par `reload()`.
-  - `CardScript` (`include/core/cardscript.h` / `src/core/cardscript.cpp`) est pur C++11, avec watchdog `opLimit = 25000`, stockage bac-à-sable `<appDir>/data/` et réseau HTTP limité à `PERM_WIFI`.
-  - **Exemples & catalogue** : sources dans `store/src/<id>/`, paquets `.capp` compressés dans `store/packages/`, catalogue dans `store/index.json`.
-
-### Créer et tester une app `.capp` (rappel rapide agent)
-1. Créer `store/src/<id>/manifest.json` (`type: "script"`, `apiVersion: 1`) + `main.card`.
-2. Empaqueter en ZIP (`STORE` ou `DEFLATE`) sous `store/packages/<id>-<ver>.capp`.
-3. Mettre à jour `store/index.json` avec l'URL GitHub raw et `sizeBytes`.
-4. Valider sur hôte avec `g++ -std=c++11 -Wall -Wextra -Werror` avant push.
+## 8. Flux de travail Git & Release
+- Branche principale : `main`. Commits atomiques, messages concis.
+- **Ne jamais committer** : `.pio/`, `*.bin` compilés, fichiers temporaires, tokens/secrets.
+- Après chaque changement significatif :
+  1. Audit `i18n` (zéro texte FR en dur hors `L3`/`i18n.cpp`, zéro `L3` dans un tableau `static`, zéro caractère non-ASCII dans `L3`/`i18n.cpp`).
+  2. Tests hôte `g++ -std=c++11 -Wall -Wextra -Werror`.
+  3. Push sur `main` → attendre la CI GitHub Actions verte → vérifier `RAM < 30 %` et `Flash < 60 %`.
+  4. Mettre à jour `CARDOS_VERSION` (`include/config.h`) + `README.md`, puis publier la Release GitHub avec `bootloader.bin`, `partitions.bin`, `firmware.bin` et les paquets `store/packages/*.capp`.
