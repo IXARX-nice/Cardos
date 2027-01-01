@@ -172,11 +172,11 @@ public:
     _actionsOpen = false;
     _runner = nullptr;
     _menu.setEmbedded(false);
-    _actItems[0] = {"Tester",   "Execute en direct",     "ENT", nullptr, 0, false, 0.f, th().ok};
-    _actItems[1] = {"Installer","Sauve dans /app/",      nullptr, "SD",  0, false, 0.f, th().primary};
-    _actItems[2] = {"Exporter", "Paquet .capp download", nullptr, ".capp",0, false, 0.f, th().amber};
-    _actItems[3] = {"Nouveau",  "Choisir un modele",     nullptr, nullptr,0,false, 0.f, th().sub};
-    _menu.configure("Studio", "Actions", _actItems, 4);
+    _actItems[0] = {L3("Tester", "Run", "Esegui"), L3("Execute en direct", "Run live", "Esegui live"), "ENT", nullptr, 0, false, 0.f, th().ok};
+    _actItems[1] = {L3("Installer", "Install", "Installa"), L3("Sauve dans /app/", "Save to /app/", "Salva in /app/"), nullptr, "SD", 0, false, 0.f, th().primary};
+    _actItems[2] = {L3("Exporter", "Export", "Esporta"), L3("Paquet .capp download", ".capp to download", ".capp in download"), nullptr, ".capp", 0, false, 0.f, th().amber};
+    _actItems[3] = {L3("Nouveau", "New", "Nuova"), L3("Choisir un modele", "Pick a template", "Scegli modello"), nullptr, nullptr, 0, false, 0.f, th().sub};
+    _menu.configure("Studio", L3("Actions", "Actions", "Azioni"), _actItems, 4);
   }
 
   void onExit() override {
@@ -223,7 +223,7 @@ public:
       if (in.pDown) { _tplSel = (_tplSel + 1) % 5; AudioFX::navTick(); }
       if (in.pUp)   { _tplSel = (_tplSel - 1 + 5) % 5; AudioFX::navTick(); }
       if (in.pEnter || in.pSpace) {
-        _prompt.open("Nom de l'application", TEMPLATES[_tplSel].name, false, 22);
+        _prompt.open(L3("Nom de l'application", "App name", "Nome dell'app"), tplName(_tplSel), false, 22);
       }
       drawPicker();
       return;
@@ -326,7 +326,7 @@ private:
 
   bool saveAndInstall(bool exportZip) {
     fs::FS* fs = STO.defaultFs();
-    if (!fs) { toast("Stockage indisponible", 1600); AudioFX::err(); return false; }
+    if (!fs) { toast(L3("Stockage indisponible", "Storage unavailable", "Archivio non disp."), 1600); AudioFX::err(); return false; }
     CardApp::AppManifest m;
     CardApp::initManifest(m);
     m.id = _appId.c_str();
@@ -350,7 +350,7 @@ private:
     bool ok1 = STO.writeFile(fs, appDir + "/manifest.json", String(mj.c_str()));
     bool ok2 = STO.writeFile(fs, appDir + "/main.card", joinedSource());
     if (!ok1 || !ok2) {
-      toast("Ecriture echouee", 1600);
+      toast(L3("Ecriture echouee", "Write failed", "Scrittura fallita"), 1600);
       AudioFX::err();
       return false;
     }
@@ -358,7 +358,7 @@ private:
     if (exportZip) {
       String outPath, err;
       if (CappFS::exportApp(fs, _appId, outPath, err)) {
-        toast("Exporte dans download/", 1800);
+        toast(L3("Exporte dans download/", "Exported to download/", "Esportata in download/"), 1800);
         AudioFX::notify();
         return true;
       } else {
@@ -367,7 +367,7 @@ private:
         return false;
       }
     }
-    toast("Installee dans launcher !", 1600);
+    toast(L3("Installee dans launcher !", "Installed to launcher!", "Installata nel launcher!"), 1600);
     AudioFX::notify();
     return true;
   }
@@ -436,12 +436,31 @@ private:
     clampCursor();
   }
 
+  static const char* tplName(int i) {
+    switch (i) {
+      case 0: return L3("Compteur", "Counter", "Contatore");
+      case 1: return L3("Tableau bord", "Dashboard", "Dashboard");
+      case 2: return L3("Esquive", "Dodge", "Schiva");
+      case 3: return L3("Note rapide", "Quick note", "Nota rapida");
+      default: return L3("Vierge", "Blank", "Vuota");
+    }
+  }
+  static const char* tplDesc(int i) {
+    switch (i) {
+      case 0: return L3("Compteur + sauvegarde", "Counter + save", "Contatore + salva");
+      case 1: return L3("Heure, batterie, date", "Time, battery, date", "Ora, batteria, data");
+      case 2: return L3("Mini-jeu arcade", "Arcade mini-game", "Mini-gioco arcade");
+      case 3: return L3("Bloc-notes persistant", "Persistent notepad", "Blocco note salvato");
+      default: return L3("Partir de zero", "Start from scratch", "Parti da zero");
+    }
+  }
+
   void drawPicker() {
     const Theme& t = th();
     clearBg();
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("Choisir un modele d'app", 8, CONTENT_Y + 2);
+    CANVAS->drawString(L3("Choisir un modele d'app", "Choose an app template", "Scegli un modello app"), 8, CONTENT_Y + 2);
     int y0 = CONTENT_Y + 18;
     for (int i = 0; i < 5; i++) {
       int y = y0 + i * 18;
@@ -452,10 +471,10 @@ private:
       }
       CANVAS->fillRoundRect(10, y + 3, 10, 10, 3, TEMPLATES[i].color);
       CANVAS->setTextColor(sel ? t.onPrimaryContainer : t.text);
-      CANVAS->drawString(TEMPLATES[i].name, 25, y + 1);
+      CANVAS->drawString(tplName(i), 25, y + 1);
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(TEMPLATES[i].desc, scrW() - 10, y + 1);
+      CANVAS->drawString(tplDesc(i), scrW() - 10, y + 1);
       CANVAS->setTextDatum(top_left);
     }
     CANVAS->setTextColor(t.sub);

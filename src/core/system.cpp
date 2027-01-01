@@ -1,4 +1,5 @@
 #include "core/system.h"
+#include "core/i18n.h"
 #include "core/logic.h"
 #include "core/storage.h"
 #include "core/audio.h"
@@ -73,7 +74,7 @@ void CardSystem::rebuildTheme() {
   _seedColor = seed;
   M3Style st = (M3Style)(s.m3Style % (uint8_t)M3Style::COUNT);
   bool isAmoled = (idx == 4);
-  const char* nm = (s.wallDynamicColor && s.wallpaperPath.length() > 0) ? "Dynamique" : THEMES[idx].name;
+  const char* nm = (s.wallDynamicColor && s.wallpaperPath.length() > 0) ? L3("Dynamique", "Dynamic", "Dinamico") : THEMES[idx].name;
   _activeTheme = generateMonetTheme(nm, seed, st, isAmoled);
 }
 
@@ -300,7 +301,7 @@ void CardSystem::tickTimers() {
     timers.timerLastBeep = 0;
     notifyActivity();
     AudioFX::notify();
-    toast("Minuteur termine !", 4000);
+    toast(L3("Minuteur termine !", "Timer finished!", "Timer finito!"), 4000);
   }
   if (timers.timerDone && nowMs - timers.timerLastBeep > 1200) {
     timers.timerLastBeep = nowMs;
@@ -314,7 +315,7 @@ void CardSystem::tickTimers() {
     timers.pomoWork = !timers.pomoWork;
     notifyActivity();
     AudioFX::notify();
-    toast(timers.pomoWork ? "Pause finie, au travail !" : "Session finie, pause !", 4000);
+    toast(timers.pomoWork ? L3("Pause finie, au travail !", "Break over, back to work!", "Pausa finita, al lavoro!") : L3("Session finie, pause !", "Session done, take a break!", "Sessione finita, pausa!"), 4000);
   }
   // Alarme HH:MM en arriere-plan
   if (timers.alarmH >= 0 && clockValid()) {
@@ -327,7 +328,7 @@ void CardSystem::tickTimers() {
         timers.alarmLastBeep = nowMs;
         notifyActivity();
         AudioFX::notify();
-        toast("ALARME !", 4000);
+        toast(L3("ALARME !", "ALARM!", "ALLARME!"), 4000);
       } else if (timers.alarmFiredMin == curMin && nowMs - timers.alarmLastBeep > 1200) {
         timers.alarmLastBeep = nowMs;
         AudioFX::lowBattery();
@@ -395,7 +396,10 @@ String CardSystem::timeStr() {
 
 String CardSystem::dateStr() {
   struct tm tmv;
-  static const char* jours[] = {"Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"};
+  static const char* joursFr[] = {"Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"};
+  static const char* joursEn[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char* joursIt[] = {"Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"};
+  const char** jours = (g_osLang == Lang::EN) ? joursEn : ((g_osLang == Lang::IT) ? joursIt : joursFr);
   if (!getLocalTime(&tmv, 0)) return "----/--/--";
   char buf[24];
   snprintf(buf, sizeof(buf), "%s %02d/%02d/%04d", jours[tmv.tm_wday ? tmv.tm_wday : 0],

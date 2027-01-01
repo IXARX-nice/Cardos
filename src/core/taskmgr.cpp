@@ -1,4 +1,5 @@
 #include "core/taskmgr.h"
+#include "core/i18n.h"
 #include "core/system.h"
 #include "core/wifi_mgr.h"
 #include "core/audio.h"
@@ -113,7 +114,7 @@ bool TaskManager::launchOrResume(const RegisteredApp& ra, bool keepCurrentInBg) 
   uint32_t heapAfter = ESP.getFreeHeap();
   _active = inst;
   _activeId = id;
-  _activeName = ra.manifest.name.c_str();
+  _activeName = appDisplayName(ra.manifest.id.c_str(), ra.manifest.name.c_str());
   _activeGlyph = ra.manifest.glyph.c_str();
   _activeColor = ra.manifest.color;
   _activeIsScript = !ra.isNative;
@@ -181,10 +182,10 @@ void TaskManager::collectServices(std::vector<BgServiceInfo>& out) const {
   if (SYS.timers.timerRun || SYS.timers.timerDone) {
     BgServiceInfo sv;
     sv.id = "timer";
-    sv.name = "Minuteur";
+    sv.name = L3("Minuteur", "Timer", "Timer");
     sv.active = true;
     sv.color = SYS.timers.timerDone ? 0xFF7B72 : 0x38BDF8;
-    if (SYS.timers.timerDone) snprintf(sv.detail, sizeof(sv.detail), "Termine !");
+    if (SYS.timers.timerDone) snprintf(sv.detail, sizeof(sv.detail), "%s", L3("Termine !", "Done!", "Finito!"));
     else {
       int32_t rem = SYS.timers.timerEndMs - (int32_t)nowMs;
       if (rem < 0) rem = 0;
@@ -205,7 +206,7 @@ void TaskManager::collectServices(std::vector<BgServiceInfo>& out) const {
     if (rem < 0) rem = 0;
     int s = (int)(rem / 1000);
     snprintf(sv.detail, sizeof(sv.detail), "%s %02d:%02d",
-             SYS.timers.pomoWork ? "W" : "P", s / 60, s % 60);
+             SYS.timers.pomoWork ? "W" : L3("P", "B", "P"), s / 60, s % 60);
     out.push_back(sv);
   }
 
@@ -213,7 +214,7 @@ void TaskManager::collectServices(std::vector<BgServiceInfo>& out) const {
   if (SYS.timers.alarmH >= 0) {
     BgServiceInfo sv;
     sv.id = "alarm";
-    sv.name = "Alarme";
+    sv.name = L3("Alarme", "Alarm", "Allarme");
     sv.active = true;
     sv.color = 0xFB7185;
     snprintf(sv.detail, sizeof(sv.detail), "%02d:%02d", (int)SYS.timers.alarmH, (int)SYS.timers.alarmM);
@@ -243,18 +244,18 @@ void TaskManager::toggleOrStopService(const char* id) {
     SYS.timers.timerRun = false;
     SYS.timers.timerDone = false;
     SYS.timers.timerEndMs = -1;
-    toast("Minuteur arrete", 1100);
+    toast(L3("Minuteur arrete", "Timer stopped", "Timer fermato"), 1100);
     AudioFX::back();
   } else if (strcmp(id, "pomo") == 0) {
     SYS.timers.pomoRun = false;
     SYS.timers.pomoEndMs = -1;
-    toast("Pomodoro arrete", 1100);
+    toast(L3("Pomodoro arrete", "Pomodoro stopped", "Pomodoro fermato"), 1100);
     AudioFX::back();
   } else if (strcmp(id, "alarm") == 0) {
     SYS.timers.alarmH = -1;
     SYS.timers.alarmM = -1;
     SYS.timers.alarmFiredMin = -1;
-    toast("Alarme supprimee", 1100);
+    toast(L3("Alarme supprimee", "Alarm cleared", "Allarme rimosso"), 1100);
     AudioFX::back();
   } else if (strcmp(id, "dim") == 0) {
     static const uint8_t VALS[6] = {0, 10, 15, 20, 25, 30};

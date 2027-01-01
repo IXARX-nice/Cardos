@@ -5,6 +5,7 @@
 #include <vector>
 #include <math.h>
 #include <stdio.h>
+#include "core/i18n.h"
 
 // Flappy Bird Material You : vitesse equilibree, tuyaux espaces et ouverture confortable.
 class FlappyApp : public AppBase {
@@ -134,7 +135,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString("Espace / Entree pour voler", scrW() / 2, 102);
+      CANVAS->drawString(L3("Espace / Entree pour voler", "Space / Enter to flap", "Spazio / Invio per volare"), scrW() / 2, 102);
       CANVAS->setTextDatum(top_left);
     }
     if (_state == 2) {
@@ -143,13 +144,13 @@ private:
       CANVAS->setTextDatum(middle_center);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.danger);
-      CANVAS->drawString("Termine !", scrW() / 2, 56);
+      CANVAS->drawString(L3("Termine !", "Game Over!", "Fine partita!"), scrW() / 2, 56);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       char b2[48];
-      snprintf(b2, sizeof(b2), "Score %d — Record %d", _score, _best);
+      snprintf(b2, sizeof(b2), L3("Score %d - Record %d", "Score %d - Best %d", "Punti %d - Record %d"), _score, _best);
       CANVAS->drawString(b2, scrW() / 2, 72);
-      CANVAS->drawString("ENT:Rejouer  ESC:Quitter", scrW() / 2, 85);
+      CANVAS->drawString(L3("ENT:Rejouer  ESC:Quitter", "ENT:Retry  ESC:Exit", "ENT:Rigioca  ESC:Esci"), scrW() / 2, 85);
       CANVAS->setTextDatum(top_left);
     }
   }

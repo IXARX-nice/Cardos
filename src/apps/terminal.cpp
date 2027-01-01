@@ -9,6 +9,7 @@
 #include <WiFi.h>
 #include <stdio.h>
 #include <vector>
+#include "core/i18n.h"
 
 // Terminal systeme inspire NucleoOS / Linux (commandes locales non-bloquantes)
 class TerminalApp : public AppBase {
@@ -21,7 +22,7 @@ public:
     _lines.clear();
     _input = "";
     _scroll = 0;
-    pushLine("card.Os " CARDOS_VERSION " — tapez 'help'");
+    pushLine(String("card.Os " CARDOS_VERSION " - ") + L3("tapez 'help'", "type 'help'", "digita 'help'"));
   }
 
   void onUpdate(const InputState& in) override {
@@ -71,13 +72,13 @@ private:
       pushLine(CARDOS_NAME " v" CARDOS_VERSION " (API " + String(CARDOS_API_VERSION) + ")");
       pushLine(String(ESP.getChipModel()) + " @" + String((int)ESP.getCpuFreqMHz()) + "MHz");
     } else if (cmd == "ram") {
-      pushLine("Heap libre: " + STO.fmtSize(ESP.getFreeHeap()));
+      pushLine(String(L3("Heap libre: ", "Free heap: ", "Heap libero: ")) + STO.fmtSize(ESP.getFreeHeap()));
     } else if (cmd == "sd") {
       fs::FS* fs = STO.defaultFs();
       if (STO.sdOk && fs) {
-        pushLine("SD libre: " + STO.fmtSize(STO.freeBytes(fs)) + "/" + STO.fmtSize(STO.totalBytes(fs)));
+        pushLine(String(L3("SD libre: ", "SD free: ", "SD libero: ")) + STO.fmtSize(STO.freeBytes(fs)) + "/" + STO.fmtSize(STO.totalBytes(fs)));
       } else {
-        pushLine("SD absente (LittleFS actif)");
+        pushLine(L3("SD absente (LittleFS actif)", "SD missing (LittleFS active)", "SD assente (LittleFS attivo)"));
       }
     } else if (cmd == "wifi") {
       if (WIFI_MGR.isConnected()) {
@@ -95,7 +96,7 @@ private:
       pushLine(b);
     } else if (cmd == "apps") {
       const auto& all = REGISTRY.allApps();
-      pushLine(String(all.size()) + " apps installees:");
+      pushLine(String(all.size()) + L3(" apps installees:", " apps installed:", " app installate:"));
       String row;
       for (size_t i = 0; i < all.size(); i++) {
         String id = all[i].manifest.id.c_str();
@@ -107,18 +108,18 @@ private:
     } else if (cmd == "ls") {
       fs::FS* fs = STO.defaultFs();
       String dir = arg.length() ? arg : String(DIR_ROOT);
-      if (!fs) { pushLine("FS indispo"); return; }
+      if (!fs) { pushLine(L3("FS indispo", "FS unavailable", "FS non disp.")); return; }
       auto items = STO.list(fs, dir);
-      if (items.empty()) { pushLine("(vide)"); return; }
+      if (items.empty()) { pushLine(L3("(vide)", "(empty)", "(vuoto)")); return; }
       for (size_t i = 0; i < items.size() && i < 16; i++) {
         pushLine((items[i].isDir ? "[D] " : "    ") + items[i].name);
       }
     } else if (cmd == "cat") {
-      if (arg.length() == 0) { pushLine("Usage: cat <chemin>"); return; }
+      if (arg.length() == 0) { pushLine(L3("Usage: cat <chemin>", "Usage: cat <path>", "Uso: cat <percorso>")); return; }
       fs::FS* fs = STO.defaultFs();
-      if (!fs) { pushLine("FS indispo"); return; }
+      if (!fs) { pushLine(L3("FS indispo", "FS unavailable", "FS non disp.")); return; }
       String raw = STO.readFile(fs, arg, 1024);
-      if (raw.length() == 0) { pushLine("Fichier introuvable/vide"); return; }
+      if (raw.length() == 0) { pushLine(L3("Fichier introuvable/vide", "File missing/empty", "File assente/vuoto")); return; }
       int st = 0;
       while (st < (int)raw.length()) {
         int nl = raw.indexOf('\n', st);
@@ -131,7 +132,7 @@ private:
     } else if (cmd == "reboot") {
       SYS.reboot();
     } else {
-      pushLine("Inconnu: " + cmd);
+      pushLine(String(L3("Inconnu: ", "Unknown: ", "Sconosciuto: ")) + cmd);
       AudioFX::err();
     }
   }

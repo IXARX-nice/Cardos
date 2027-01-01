@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <math.h>
 #include <stdio.h>
+#include "core/i18n.h"
 
 // GeoDash : runner rythmique inspire de Geometry Dash (60 FPS, zero alloc dans draw())
 // - Cube rotatif avec trainee lumineuse
@@ -330,7 +331,7 @@ private:
       CANVAS->drawString("GEODASH", scrW() / 2, 48);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
-      CANVAS->drawString("Espace / Entree pour sauter", scrW() / 2, 68);
+      CANVAS->drawString(L3("Espace / Entree pour sauter", "Space / Enter to jump", "Spazio / Invio per saltare"), scrW() / 2, 68);
       CANVAS->setTextDatum(top_left);
     } else if (_state == 2) {
       CANVAS->fillRoundRect(46, 36, 148, 48, Shape::SHEET, t.surfaceContainerHighest);
@@ -341,7 +342,7 @@ private:
       CANVAS->drawString("Crash !", scrW() / 2, 52);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
-      snprintf(pbuf, sizeof(pbuf), "Essai %d  |  ENT:Rejouer", _attempts);
+      snprintf(pbuf, sizeof(pbuf), L3("Essai %d  |  ENT:Rejouer", "Attempt %d  |  ENT:Retry", "Tent. %d  |  ENT:Rigioca"), _attempts);
       CANVAS->drawString(pbuf, scrW() / 2, 70);
       CANVAS->setTextDatum(top_left);
     } else if (_state == 3) {
@@ -350,10 +351,10 @@ private:
       CANVAS->setTextDatum(middle_center);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.ok);
-      CANVAS->drawString("NIVEAU REUSSI !", scrW() / 2, 52);
+      CANVAS->drawString(L3("NIVEAU REUSSI !", "LEVEL CLEAR!", "LIVELLO SUPERATO!"), scrW() / 2, 52);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
-      CANVAS->drawString("100%  |  ENT:Rejouer", scrW() / 2, 70);
+      CANVAS->drawString(L3("100%  |  ENT:Rejouer", "100%  |  ENT:Retry", "100%  |  ENT:Rigioca"), scrW() / 2, 70);
       CANVAS->setTextDatum(top_left);
     }
   }

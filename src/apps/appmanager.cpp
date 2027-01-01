@@ -8,6 +8,7 @@
 #include "config.h"
 #include <stdio.h>
 #include <vector>
+#include "core/i18n.h"
 
 // =============================================================================
 // App Manager — Gestion unifiee des apps systeme (SYS) et utilisateur (SD)
@@ -26,7 +27,7 @@ public:
     _menu.setEmbedded(true);
     _menu.setSplitWidth(122);
     rebuildItems();
-    _menu.configure("Apps", "Gestionnaire", _items.data(), (int)_items.size(),
+    _menu.configure("Apps", L3("Gestionnaire", "Manager", "Gestore"), _items.data(), (int)_items.size(),
                     _actions, NACT);
     _menu.setSel(0);
   }
@@ -35,7 +36,7 @@ public:
     if (in.pressed('r')) {
       REGISTRY.reload();
       rebuildItems();
-      toast("Liste actualisee", 900);
+      toast(L3("Liste actualisee", "List refreshed", "Elenco aggiornato"), 900);
       AudioFX::ok();
     }
     if (in.pEsc && _menu.activePane() == 1) {
@@ -69,14 +70,43 @@ private:
     const auto& all = REGISTRY.allApps();
     if (idx < 0 || idx >= (int)all.size()) return;
     const RegisteredApp& a = all[(size_t)idx];
-    _actions[0] = {"Lancer", "Ouvre l'app", "ENT", nullptr, 0, false, 0.f, th().ok};
-    _actions[1] = {a.hidden ? "Afficher" : "Masquer", "Visibilite launcher", nullptr,
+    _actions[0] = {L3("Lancer", "Launch", "Avvia"), L3("Ouvre l'app", "Open app", "Apri app"), "ENT", nullptr, 0, false, 0.f, th().ok};
+    _actions[1] = {a.hidden ? L3("Afficher", "Show", "Mostra") : L3("Masquer", "Hide", "Nascondi"), L3("Visibilite launcher", "Launcher visibility", "Visibilita launcher"), nullptr,
                    a.hidden ? "OFF" : "ON", 1, !a.hidden, 0.f, 0};
-    _actions[2] = {"Exporter", "Vers /cardos/download", nullptr, ".capp", 0, false, 0.f, th().primary};
-    _actions[3] = {"Supprimer", a.isNative ? "SYS protegee" : "Efface du stockage",
+    _actions[2] = {L3("Exporter", "Export", "Esporta"), L3("Vers /cardos/download", "To /cardos/download", "Su /cardos/download"), nullptr, ".capp", 0, false, 0.f, th().primary};
+    _actions[3] = {L3("Supprimer", "Delete", "Elimina"), a.isNative ? L3("SYS protegee", "SYS protected", "SYS protetta") : L3("Efface du stockage", "Remove from storage", "Rimuovi da archivio"),
                    nullptr, a.isNative ? "LOCK" : "DEL", 0, false, 0.f,
                    a.isNative ? th().sub : th().danger};
     _menu.setActions(_actions, NACT);
+  }
+
+  static const char* appDisplaySummary(const char* id, const char* fallback) {
+    if (strcmp(id, "files") == 0) return L3("Explorateur SD / LittleFS", "SD / LittleFS explorer", "Esplora SD / LittleFS");
+    if (strcmp(id, "notes") == 0) return L3("Editeur texte rapide", "Quick text editor", "Editor testo rapido");
+    if (strcmp(id, "calc") == 0) return L3("Calculatrice scientifique", "Scientific calculator", "Calcolatrice scientifica");
+    if (strcmp(id, "clock") == 0) return L3("Heure, chrono, minuteurs", "Time, watch, timers", "Ora, crono, timer");
+    if (strcmp(id, "nettools") == 0) return L3("Ping, DNS, infos IP", "Ping, DNS, IP info", "Ping, DNS, info IP");
+    if (strcmp(id, "ble") == 0) return L3("Scan BLE et clavier HID", "BLE scan & HID keyboard", "Scan BLE e tastiera HID");
+    if (strcmp(id, "security") == 0) return L3("Test force mot de passe", "Password strength test", "Test forza password");
+    if (strcmp(id, "ir") == 0) return L3("Telecommande IR TX", "IR TX remote", "Telecomando IR TX");
+    if (strcmp(id, "audio") == 0) return L3("Lecteur WAV, synthe, mic", "WAV player, synth, mic", "Player WAV, synth, mic");
+    if (strcmp(id, "gpio") == 0) return L3("Scanner I2C et broches", "I2C & pin scanner", "Scanner I2C e pin");
+    if (strcmp(id, "ebook") == 0) return L3("Lecteur texte / livres", "Text / book reader", "Lettore testo / libri");
+    if (strcmp(id, "snake") == 0) return L3("Snake classique fluide", "Classic smooth Snake", "Snake classico fluido");
+    if (strcmp(id, "tetris") == 0) return L3("Tetris retro Material", "Retro Material Tetris", "Tetris retro Material");
+    if (strcmp(id, "flappy") == 0) return L3("Flappy Bird equilibre", "Balanced Flappy Bird", "Flappy Bird bilanciato");
+    if (strcmp(id, "geodash") == 0) return L3("Runner rythmique neon", "Neon rhythm runner", "Runner ritmico neon");
+    if (strcmp(id, "game2048") == 0) return L3("Puzzle 2048 tactile", "2048 number puzzle", "Puzzle 2048");
+    if (strcmp(id, "chip8") == 0) return L3("Emulateur ROMs CHIP-8", "CHIP-8 ROM emulator", "Emulatore ROM CHIP-8");
+    if (strcmp(id, "app-manager") == 0) return L3("Gerer et exporter apps", "Manage & export apps", "Gestisci ed esporta app");
+    if (strcmp(id, "app-installer") == 0) return L3("Installer .capp download", "Install .capp packages", "Installa pacchetti .capp");
+    if (strcmp(id, "app-store") == 0) return L3("Telecharger des .capp", "Download .capp apps", "Scarica app .capp");
+    if (strcmp(id, "app-studio") == 0) return L3("Creer ses apps CardScript", "Create CardScript apps", "Crea app CardScript");
+    if (strcmp(id, "terminal") == 0) return L3("Console systeme locale", "Local system console", "Console di sistema");
+    if (strcmp(id, "converter") == 0) return L3("Unites & bases DEC/HEX/BIN", "Units & DEC/HEX/BIN", "Unita e basi DEC/HEX/BIN");
+    if (strcmp(id, "todo") == 0) return L3("Checklist persistante", "Persistent checklist", "Checklist salvata");
+    if (strcmp(id, "settings") == 0) return L3("Systeme, themes, store", "System, themes, store", "Sistema, temi, store");
+    return fallback;
   }
 
   void rebuildItems() {
@@ -91,12 +121,12 @@ private:
     _vals.reserve(all.size());
     for (size_t i = 0; i < all.size(); i++) {
       const RegisteredApp& a = all[i];
-      String lbl = a.hidden ? (String("(") + a.manifest.name.c_str() + ")")
-                            : String(a.manifest.name.c_str());
+      const char* dnm = appDisplayName(a.manifest.id.c_str(), a.manifest.name.c_str());
+      String lbl = a.hidden ? (String("(") + dnm + ")") : String(dnm);
       char pbuf[24];
       CardApp::formatPermsShort(a.manifest.permissions, pbuf, sizeof(pbuf));
       String dsc = String(a.manifest.author.c_str()) + " v" + a.manifest.version.c_str()
-                   + "\n" + a.manifest.summary.c_str()
+                   + "\n" + appDisplaySummary(a.manifest.id.c_str(), a.manifest.summary.c_str())
                    + "\nPerm: " + pbuf;
       String val = a.isNative ? "SYS" : "SD";
       _labels.push_back(lbl);
@@ -134,13 +164,13 @@ private:
         REGISTRY.setHidden(id, !all[(size_t)idx].hidden);
         rebuildItems();
         AudioFX::click();
-        toast("Visibilite mise a jour", 1000);
+        toast(L3("Visibilite mise a jour", "Visibility updated", "Visibilita aggiornata"), 1000);
         break;
       case 2: { // Exporter .capp
         fs::FS* fs = STO.defaultFs();
         String outPath, err;
         if (CappFS::exportApp(fs, id, outPath, err)) {
-          toast("Exporte dans download/", 1600);
+          toast(L3("Exporte dans download/", "Exported to download/", "Esportata in download/"), 1600);
           AudioFX::ok();
         } else {
           toast(err, 1800);
@@ -150,13 +180,13 @@ private:
       }
       case 3: { // Supprimer
         if (isNative) {
-          toast("App systeme protegee", 1400);
+          toast(L3("App systeme protegee", "Protected system app", "App di sistema protetta"), 1400);
           AudioFX::err();
           break;
         }
         String err;
         if (REGISTRY.uninstall(id, err)) {
-          toast("App supprimee", 1400);
+          toast(L3("App supprimee", "App deleted", "App eliminata"), 1400);
           AudioFX::notify();
           rebuildItems();
           _menu.setPane(0);

@@ -8,7 +8,7 @@
 // Pixel Notes : liste .txt/.md + editeur avec curseur exact mesure par textWidth().
 class NotesApp : public AppBase {
 public:
-  const char* title() const override { return "Notes"; }
+  const char* title() const override { return L3("Notes", "Notes", "Note"); }
   bool wantsEsc() const override { return _mode == Mode::List && !_prompt.active; }
   bool wantsTextInput() const override { return _mode == Mode::Edit || _prompt.active; }
 
@@ -37,7 +37,7 @@ public:
             _topLine = 0;
             _mode = Mode::Edit;
             save();
-            toast("Note creee");
+            toast(L3("Note creee", "Note created", "Nota creata"));
           }
         }
       } else {
@@ -147,12 +147,12 @@ private:
     if (in.pDown && _sel < n - 1) { _sel++; _confirmDel = false; AudioFX::navTick(); }
     if (in.pUp && _sel > 0) { _sel--; _confirmDel = false; AudioFX::navTick(); }
     if (in.pEnter) openSelected();
-    if (in.pressed('n')) _prompt.open("Nouvelle note (nom)", "");
+    if (in.pressed('n')) _prompt.open(L3("Nouvelle note (nom)", "New note (name)", "Nuova nota (nome)"), "");
     if ((in.pDel || in.pBackspace) && n > 0) {
-      if (!_confirmDel) { _confirmDel = true; toast("DEL x2 = confirmer"); }
+      if (!_confirmDel) { _confirmDel = true; toast(L3("DEL x2 = confirmer", "DEL x2 = confirm", "DEL x2 = conferma")); }
       else {
         STO.removePath(_fs, String(DIR_NOTES) + "/" + _notes[_sel].name);
-        toast("Note supprimee");
+        toast(L3("Note supprimee", "Note deleted", "Nota eliminata"));
         _confirmDel = false;
         reload();
       }
@@ -169,7 +169,7 @@ private:
     }
     if (in.ctrl && in.pressed('s')) {
       save();
-      toast("Enregistre");
+      toast(L3("Enregistre", "Saved", "Salvato"));
       AudioFX::ok();
       return;
     }
@@ -215,7 +215,7 @@ private:
     CANVAS->drawString(String(DIR_NOTES) + "  (" + String(_notes.size()) + ")", 6, CONTENT_Y + 1);
     std::vector<String> names;
     for (auto& e : _notes) names.push_back(e.name + "  " + STO.fmtSize(e.size));
-    if (names.empty()) names.push_back("(aucune note — touche n)");
+    if (names.empty()) names.push_back(L3("(aucune note - touche n)", "(no notes - press n)", "(nessuna nota - tasto n)"));
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
@@ -239,7 +239,7 @@ private:
     bool savedRecently = (millis() - _lastSaveHint < 1600);
     CANVAS->setTextColor(savedRecently ? t.ok : t.sub);
     CANVAS->setTextDatum(top_right);
-    CANVAS->drawString(savedRecently ? "Sauve !" : "Ctrl+S", boxX + boxW - 6, boxY + 2);
+    CANVAS->drawString(savedRecently ? L3("Sauve !", "Saved!", "Salvato!") : "Ctrl+S", boxX + boxW - 6, boxY + 2);
     CANVAS->setTextDatum(top_left);
     CANVAS->drawFastHLine(boxX + 4, boxY + 13, boxW - 8, t.outlineVariant);
 

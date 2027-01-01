@@ -5,11 +5,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include "core/i18n.h"
 
 // Calculatrice scientifique (parseur recursif) + mode programmeur DEC/HEX/BIN/ASCII.
 class CalcApp : public AppBase {
 public:
-  const char* title() const override { return "Calculatrice"; }
+  const char* title() const override { return L3("Calculatrice", "Calculator", "Calcolatrice"); }
   bool wantsTextInput() const override { return true; }
 
   void onUpdate(const InputState& in) override {
@@ -113,7 +114,7 @@ private:
     double v = p.expr();
     p.skip();
     _err = (p.i < (int)_expr.length()) || isnan(v);
-    _result = _err ? "Erreur" : fmt(v);
+    _result = _err ? L3("Erreur", "Error", "Errore") : fmt(v);
     if (!_err) AudioFX::ok(); else AudioFX::err();
   }
 
@@ -177,11 +178,11 @@ private:
   void draw() {
     const Theme& t = th();
     chip(6, CONTENT_Y + 2, 82, 16, "Standard", !_devMode);
-    chip(92, CONTENT_Y + 2, 86, 16, "Programmeur", _devMode);
+    chip(92, CONTENT_Y + 2, 86, 16, L3("Programmeur", "Programmer", "Programmat."), _devMode);
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(middle_right);
-    CANVAS->drawString("TAB:mode", scrW() - 6, CONTENT_Y + 10);
+    CANVAS->drawString(L3("TAB:mode", "TAB:mode", "TAB:modo"), scrW() - 6, CONTENT_Y + 10);
     CANVAS->setTextDatum(top_left);
 
     if (!_devMode) {
@@ -260,7 +261,7 @@ private:
         y += 12;
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("0x hex 0b bin 0o oct  H/B:+/-1");
+      drawFooterBar(L3("0x hex 0b bin 0o oct  H/B:+/-1", "0x hex 0b bin 0o oct  U/D:+/-1", "0x hex 0b bin 0o oct  S/G:+/-1"));
     }
   }
 };

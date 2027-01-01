@@ -9,6 +9,7 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ctype.h>
+#include "core/i18n.h"
 
 // =============================================================================
 // CardOS ADV — Executeur d'applications CardScript (.capp) en bac a sable
@@ -238,13 +239,13 @@ public:
       src = _inlineSource.c_str();
     } else {
       fs::FS* fs = STO.defaultFs();
-      if (!fs) { _loadErr = "Stockage indisponible"; return; }
-      if (_manifest.entry.empty()) { _loadErr = "Point d'entree absent"; return; }
-      if (ESP.getFreeHeap() < 28000) { _loadErr = "Memoire insuffisante"; return; }
+      if (!fs) { _loadErr = L3("Stockage indisponible", "Storage unavailable", "Archivio non disp."); return; }
+      if (_manifest.entry.empty()) { _loadErr = L3("Point d'entree absent", "Missing entry point", "Entry point mancante"); return; }
+      if (ESP.getFreeHeap() < 28000) { _loadErr = L3("Memoire insuffisante", "Low memory", "Memoria insufficiente"); return; }
       String path = _appDir + "/" + String(_manifest.entry.c_str());
       String raw = STO.readFile(fs, path, 24576);
       if (raw.length() == 0) {
-        _loadErr = "Script vide ou introuvable";
+        _loadErr = L3("Script vide ou introuvable", "Script empty or missing", "Script vuoto o assente");
         return;
       }
       src.assign(raw.c_str(), raw.length());
@@ -290,7 +291,7 @@ private:
                  t.surfaceContainer, t.danger, Shape::CARD);
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.danger);
-    CANVAS->drawString("Erreur CardScript", 16, CONTENT_Y + 16);
+    CANVAS->drawString(L3("Erreur CardScript", "CardScript Error", "Errore CardScript"), 16, CONTENT_Y + 16);
     CANVAS->setTextColor(t.text);
     char buf[40];
     if (_loadErr.length() > 0) {
@@ -298,14 +299,14 @@ private:
       CANVAS->drawString(buf, 16, CONTENT_Y + 34);
     } else {
       char lbuf[24];
-      snprintf(lbuf, sizeof(lbuf), "Ligne %d", _engine.errorLine());
+      snprintf(lbuf, sizeof(lbuf), L3("Ligne %d", "Line %d", "Riga %d"), _engine.errorLine());
       CANVAS->drawString(lbuf, 16, CONTENT_Y + 34);
       truncateText(_engine.error().c_str(), scrW() - 36, buf, sizeof(buf));
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString(buf, 16, CONTENT_Y + 50);
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("ESC = quitter", 16, scrH() - 26);
+    CANVAS->drawString(L3("ESC = quitter", "ESC = exit", "ESC = esci"), 16, scrH() - 26);
   }
 };
 

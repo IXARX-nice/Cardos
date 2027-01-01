@@ -18,7 +18,7 @@
 
 class AppInstallerApp : public AppBase {
 public:
-  const char* title() const override { return "Installer"; }
+  const char* title() const override { return L3("Installateur", "Installer", "Installaz."); }
   bool wantsEsc() const override { return _mode == 0; }
 
   void onEnter() override {
@@ -63,7 +63,7 @@ public:
     if (in.pressed('r')) {
       rescan();
       AudioFX::ok();
-      toast("Dossier download actualise", 900);
+      toast(L3("Dossier download actualise", "Download folder refreshed", "Cartella download aggiorn."), 900);
     }
     int n = (int)_pkgs.size();
     if (n > 0) {
@@ -116,7 +116,7 @@ private:
       REGISTRY.reload();
       _mode = 2;
       AudioFX::notify();
-      toast("Installe: " + String(installed.name.c_str()), 1600);
+      toast(String(L3("Installe: ", "Installed: ", "Installata: ")) + String(installed.name.c_str()), 1600);
     } else {
       _status = err;
       AudioFX::err();
@@ -128,11 +128,11 @@ private:
     if (_sel < 0 || _sel >= (int)_pkgs.size() || !STO.sdOk) return;
     String p = String(DIR_DOWNLOAD) + "/" + _pkgs[(size_t)_sel];
     if (STO.removePath(&SD, p)) {
-      toast("Paquet supprime", 1200);
+      toast(L3("Paquet supprime", "Package deleted", "Pacchetto eliminato"), 1200);
       AudioFX::click();
       rescan();
     } else {
-      toast("Suppression echouee", 1400);
+      toast(L3("Suppression echouee", "Delete failed", "Eliminazione fallita"), 1400);
       AudioFX::err();
     }
   }
@@ -148,7 +148,7 @@ private:
                    t.surfaceContainer, t.amber, Shape::CARD);
       CANVAS->setTextColor(t.amber);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString("Carte SD absente", scrW() / 2, CONTENT_Y + 42);
+      CANVAS->drawString(L3("Carte SD absente", "SD card missing", "Scheda SD assente"), scrW() / 2, CONTENT_Y + 42);
       CANVAS->setTextColor(t.sub);
       CANVAS->setFont(&fonts::Font0); CANVAS->drawString("SD:/cardos/download ?", scrW() / 2, CONTENT_Y + 62);
       CANVAS->setTextDatum(top_left);
@@ -159,16 +159,16 @@ private:
                    t.surfaceContainer, t.outlineVariant, Shape::CARD);
       CANVAS->setTextColor(t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString("Aucun paquet .capp", scrW() / 2, CONTENT_Y + 42);
+      CANVAS->drawString(L3("Aucun paquet .capp", "No .capp packages", "Nessun pacchetto .capp"), scrW() / 2, CONTENT_Y + 42);
       CANVAS->setTextColor(t.sub);
-      CANVAS->setFont(&fonts::Font0); CANVAS->drawString("Store ou /cardos/download", scrW() / 2, CONTENT_Y + 60);
-      CANVAS->drawString("dans /cardos/download/", scrW() / 2, CONTENT_Y + 74);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString(L3("Store ou /cardos/download", "Store or /cardos/download", "Store o /cardos/download"), scrW() / 2, CONTENT_Y + 60);
+      CANVAS->drawString(L3("dans /cardos/download/", "in /cardos/download/", "in /cardos/download/"), scrW() / 2, CONTENT_Y + 74);
       CANVAS->setTextDatum(top_left);
       return;
     }
     _scroll = drawMenuList(6, CONTENT_Y + 18, scrW() - 12, 18, _pkgs, _sel, _scroll, t.primary, 13);
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("ENT:Apercu  r:Maj  DEL:Suppr");
+    drawFooterBar(L3("ENT:Apercu  r:Maj  DEL:Suppr", "ENT:Preview  r:Ref  DEL:Del", "ENT:Antepr.  r:Agg  DEL:Elim"));
   }
 
   void drawPreview() {
@@ -192,11 +192,11 @@ private:
     String curVer = REGISTRY.installedVersion(String(_manifest.id.c_str()));
     bool isUpd = curVer.length() > 0;
     CANVAS->setTextColor(isUpd ? t.amber : t.ok);
-    String meta = String("v") + _manifest.version.c_str() + (isUpd ? " (MAJ)" : " (NOUVEAU)");
+    String meta = String("v") + _manifest.version.c_str() + (isUpd ? L3(" (MAJ)", " (UPD)", " (AGG)") : L3(" (NOUVEAU)", " (NEW)", " (NUOVO)"));
     CANVAS->drawString(meta.c_str(), 48, CONTENT_Y + 24);
     // Details
     CANVAS->setTextColor(t.sub);
-    truncateText((String("Auteur: ") + _manifest.author.c_str()).c_str(), scrW() - 28, buf, sizeof(buf));
+    truncateText((String(L3("Auteur: ", "Author: ", "Autore: ")) + _manifest.author.c_str()).c_str(), scrW() - 28, buf, sizeof(buf));
     CANVAS->drawString(buf, 14, CONTENT_Y + 42);
     char pbuf[32];
     CardApp::formatPermsShort(_manifest.permissions, pbuf, sizeof(pbuf));
@@ -221,7 +221,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextDatum(middle_center);
     CANVAS->setTextColor(t.ok);
-    CANVAS->drawString("Installation reussie !", scrW() / 2, CONTENT_Y + 30);
+    CANVAS->drawString(L3("Installation reussie !", "Install complete!", "Installazione riuscita!"), scrW() / 2, CONTENT_Y + 30);
     CANVAS->setTextColor(t.text);
     CANVAS->drawString(_manifest.name.c_str(), scrW() / 2, CONTENT_Y + 48);
     CANVAS->setTextColor(t.sub);

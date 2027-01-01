@@ -330,7 +330,7 @@ void SubMenu::draw() {
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(middle_center);
-    CANVAS->drawString("(vide)", lx + lw / 2, bodyY + bodyH / 2);
+    CANVAS->drawString(tr(StrId::EMPTY), lx + lw / 2, bodyY + bodyH / 2);
   }
 
   // --- Volet DROIT : panneau contextuel / actions ---

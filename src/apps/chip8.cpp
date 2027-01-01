@@ -4,6 +4,7 @@
 #include "core/audio.h"
 #include <string.h>
 #include <vector>
+#include "core/i18n.h"
 
 // Emulateur CHIP-8 complet (35 opcodes) : ROM .ch8 depuis /roms sur SD.
 // Clavier : rangees 1234 / QWER / ASDF / ZXCV = touches hex 1..F.
@@ -86,7 +87,7 @@ private:
   void loadRom(const String& path) {
     freeRom();
     File f = STO.defaultFs()->open(path.c_str());
-    if (!f) { toast("ROM illisible"); AudioFX::err(); return; }
+    if (!f) { toast(L3("ROM illisible", "Unreadable ROM", "ROM illeggibile")); AudioFX::err(); return; }
     size_t n = f.size();
     if (n > MEM - 0x200) n = MEM - 0x200;
     _rom = (uint8_t*)malloc(n);
@@ -103,7 +104,7 @@ private:
     _i = 0; _pc = 0x200; _sp = 0; _delay = _sound = 0;
     _drawFlag = true;
     _mode = Mode::Game;
-    toast("ROM chargee: " + path.substring(6));
+    toast(String(L3("ROM chargee: ", "ROM loaded: ", "ROM caricata: ")) + path.substring(6));
   }
 
   void step() {
@@ -201,15 +202,15 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_left);
-    CANVAS->drawString(String(DIR_ROMS) + " (.ch8) — Entree pour jouer", 6, CONTENT_Y + 1);
+    CANVAS->drawString(String(DIR_ROMS) + L3(" (.ch8) - Entree jouer", " (.ch8) - Enter to play", " (.ch8) - Invio gioca"), 6, CONTENT_Y + 1);
     CANVAS->setTextDatum(top_left);
     std::vector<String> labels;
     for (auto& e : _roms) labels.push_back(e.name + "  " + STO.fmtSize(e.size));
-    if (labels.empty()) labels.push_back("(aucune ROM — copiez des .ch8)");
+    if (labels.empty()) labels.push_back(L3("(aucune ROM - copiez des .ch8)", "(no ROM - copy .ch8 files)", "(nessuna ROM - copia .ch8)"));
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    drawFooterBar("1234 QWER ASDF ZXCV  ENT:Lancer");
+    drawFooterBar(L3("1234 QWER ASDF ZXCV  ENT:Lancer", "1234 QWER ASDF ZXCV  ENT:Run", "1234 QWER ASDF ZXCV  ENT:Avvia"));
     CANVAS->setTextDatum(top_left);
   }
 

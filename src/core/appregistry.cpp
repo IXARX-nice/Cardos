@@ -3,6 +3,7 @@
 #include "apps/apps.h"
 #include "config.h"
 #include <SD.h>
+#include "core/i18n.h"
 
 AppRegistry REGISTRY;
 
@@ -282,12 +283,12 @@ String AppRegistry::installedVersion(const String& id) const {
 bool AppRegistry::uninstall(const String& id, String& outErr) {
   outErr = "";
   const RegisteredApp* a = findById(id);
-  if (!a) { outErr = "App introuvable"; return false; }
-  if (a->isNative) { outErr = "App systeme protegee"; return false; }
+  if (!a) { outErr = L3("App introuvable", "App not found", "App non trovata"); return false; }
+  if (a->isNative) { outErr = L3("App systeme protegee", "Protected system app", "App di sistema protetta"); return false; }
   fs::FS* fs = STO.defaultFs();
-  if (!fs) { outErr = "Stockage indisponible"; return false; }
+  if (!fs) { outErr = L3("Stockage indisponible", "Storage unavailable", "Archivio non disponibile"); return false; }
   if (!STO.removeRecursive(fs, a->appDir)) {
-    outErr = "Suppression echouee";
+    outErr = L3("Suppression echouee", "Delete failed", "Eliminazione fallita");
     return false;
   }
   reload();

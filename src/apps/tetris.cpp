@@ -3,6 +3,7 @@
 #include "core/audio.h"
 #include <string.h>
 #include <stdio.h>
+#include "core/i18n.h"
 
 // Tetris Material You : plateau 10x20 centre (CELL=6, 60x120 px)
 // Panneaux gauche (controles) et droit (SCORE/LIGNES/NIVEAU/SUIVANT) espaces proprement.
@@ -173,12 +174,12 @@ private:
     CANVAS->drawFastHLine(14, 30, 60, t.outlineVariant);
     CANVAS->setTextColor(t.sub);
     CANVAS->drawString("A / D", 14, 36);
-    CANVAS->drawString("Bouger", 14, 46);
+    CANVAS->drawString(L3("Bouger", "Move", "Muovi"), 14, 46);
     CANVAS->drawString("W / ENT", 14, 60);
-    CANVAS->drawString("Tourner", 14, 70);
-    CANVAS->drawString("S : Vite", 14, 84);
+    CANVAS->drawString(L3("Tourner", "Rotate", "Ruota"), 14, 70);
+    CANVAS->drawString(L3("S : Vite", "S : Fast", "S : Giu"), 14, 84);
     CANVAS->drawString("SPC:Drop", 14, 96);
-    CANVAS->drawString("ESC:Quit", 14, 108);
+    CANVAS->drawString(L3("ESC:Quit", "ESC:Exit", "ESC:Esci"), 14, 108);
 
     // Plateau central (x = 86..154, y = 3..131)
     cardOutlined(OX - 4, OY - 4, BOARD_W + 8, BOARD_H + 8,
@@ -217,25 +218,25 @@ private:
     int rcx = rx + rw / 2;
 
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("SCORE", rcx, 17);
+    CANVAS->drawString(L3("SCORE", "SCORE", "PUNTI"), rcx, 17);
     snprintf(b, sizeof(b), "%d", _score);
     CANVAS->setTextColor(t.primary);
     CANVAS->drawString(b, rcx, 28);
 
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("LIGNES", rcx, 44);
+    CANVAS->drawString(L3("LIGNES", "LINES", "LINEE"), rcx, 44);
     snprintf(b, sizeof(b), "%d", _lines);
     CANVAS->setTextColor(t.text);
     CANVAS->drawString(b, rcx, 55);
 
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("NIVEAU", rcx, 70);
+    CANVAS->drawString(L3("NIVEAU", "LEVEL", "LIVELLO"), rcx, 70);
     snprintf(b, sizeof(b), "%d", _level);
     CANVAS->setTextColor(t.text);
     CANVAS->drawString(b, rcx, 81);
 
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("SUIVANT", rcx, 95);
+    CANVAS->drawString(L3("SUIVANT", "NEXT", "PROSS."), rcx, 95);
     drawNextPiece(rx + (rw - 28) / 2, 105);
     CANVAS->setTextDatum(top_left);
 
@@ -249,7 +250,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       char gb[40];
-      snprintf(gb, sizeof(gb), "Score %d — ENT rejouer", _score);
+      snprintf(gb, sizeof(gb), L3("Score %d - ENT rejouer", "Score %d - ENT retry", "Punti %d - ENT rigioca"), _score);
       CANVAS->drawString(gb, scrW() / 2, 78);
       CANVAS->setTextDatum(top_left);
     }

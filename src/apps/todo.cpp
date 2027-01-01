@@ -9,7 +9,7 @@
 // Liste de taches / Memo persistant (/cardos/system/todos.txt)
 class TodoApp : public AppBase {
 public:
-  const char* title() const override { return "Taches"; }
+  const char* title() const override { return L3("Taches", "Tasks", "Attivita"); }
   bool wantsEsc() const override { return !_prompt.active; }
   bool wantsTextInput() const override { return _prompt.active; }
 
@@ -38,7 +38,7 @@ public:
 
     int n = (int)_items.size();
     if (in.pressed('n') || in.pressed('+')) {
-      _prompt.open("Nouvelle tache", "", false, 36);
+      _prompt.open(L3("Nouvelle tache", "New task", "Nuova attivita"), "", false, 36);
       draw();
       return;
     }
@@ -104,14 +104,14 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.primary);
     char hdr[32];
-    snprintf(hdr, sizeof(hdr), "Checklist  %d/%d", doneCnt, n);
+    snprintf(hdr, sizeof(hdr), L3("Taches  %d/%d", "Tasks  %d/%d", "Lista  %d/%d"), doneCnt, n);
     CANVAS->drawString(hdr, 8, CONTENT_Y + 2);
     int y0 = CONTENT_Y + 18;
     if (n == 0) {
       cardOutlined(10, y0 + 12, scrW() - 20, 48, t.surfaceContainer, t.outlineVariant, Shape::CARD);
       CANVAS->setTextDatum(middle_center);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Appuyez sur n pour ajouter", scrW() / 2, y0 + 36);
+      CANVAS->drawString(L3("Appuyez sur n pour ajouter", "Press n to add a task", "Premi n per aggiungere"), scrW() / 2, y0 + 36);
       CANVAS->setTextDatum(top_left);
     } else {
       const int rowH = 16;

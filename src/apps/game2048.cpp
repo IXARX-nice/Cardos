@@ -2,6 +2,7 @@
 #include "core/ui.h"
 #include "core/audio.h"
 #include <string.h>
+#include "core/i18n.h"
 
 // 2048 : grille 4x4, glissement/fusion classique, palette Material par valeur.
 class Game2048App : public AppBase {
@@ -135,12 +136,12 @@ private:
     CANVAS->setTextColor(t.text);
     CANVAS->setTextDatum(top_left);
     char buf[40];
-    snprintf(buf, sizeof(buf), "Score %d", _score);
+    snprintf(buf, sizeof(buf), L3("Score %d", "Score %d", "Punti %d"), _score);
     CANVAS->drawString(buf, 8, 4);
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_right);
-    snprintf(buf, sizeof(buf), "Record %d  Esc", _best);
+    snprintf(buf, sizeof(buf), L3("Record %d  Esc", "Best %d  Esc", "Record %d  Esc"), _best);
     CANVAS->drawString(buf, scrW() - 8, 6);
     CANVAS->setTextDatum(top_left);
     int cell = 27, gap = 4;
@@ -166,10 +167,10 @@ private:
       CANVAS->setTextDatum(middle_center);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_won ? t.ok : t.danger);
-      CANVAS->drawString(_won ? "2048 atteint !" : "Plus de coups", scrW() / 2, 68);
+      CANVAS->drawString(_won ? L3("2048 atteint !", "2048 reached!", "2048 raggiunto!") : L3("Plus de coups", "No moves left", "Nessuna mossa"), scrW() / 2, 68);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
-      CANVAS->drawString("Entree = rejouer", scrW() / 2, 84);
+      CANVAS->drawString(L3("Entree = rejouer", "Enter = retry", "Invio = rigioca"), scrW() / 2, 84);
       CANVAS->setTextDatum(top_left);
     }
   }

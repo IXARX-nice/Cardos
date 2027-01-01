@@ -3,6 +3,7 @@
 #include <SD.h>
 #include <LittleFS.h>
 #include <SPI.h>
+#include "core/i18n.h"
 
 Storage STO;
 
@@ -266,10 +267,10 @@ uint64_t Storage::freeBytes(fs::FS* fs) {
 }
 
 String Storage::fmtSize(uint64_t b) {
-  if (b < 1024) return String(b) + " o";
-  if (b < 1024 * 1024) return String(b / 1024.0, 1) + " Ko";
-  if (b < 1024ULL * 1024 * 1024) return String(b / 1048576.0, 1) + " Mo";
-  return String(b / 1073741824.0, 2) + " Go";
+  if (b < 1024) return String(b) + L3(" o", " B", " B");
+  if (b < 1024 * 1024) return String(b / 1024.0, 1) + L3(" Ko", " KB", " KB");
+  if (b < 1024ULL * 1024 * 1024) return String(b / 1048576.0, 1) + L3(" Mo", " MB", " MB");
+  return String(b / 1073741824.0, 2) + L3(" Go", " GB", " GB");
 }
 
 String Storage::extOf(const String& name) {

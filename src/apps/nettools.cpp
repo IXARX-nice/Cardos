@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <lwip/sockets.h>
 #include <vector>
+#include "core/i18n.h"
 
 // Analyseur reseau : infos IP, ping TCP mesure, scanner de ports, decouverte LAN.
 // Les sondes TCP utilisent l'API sockets lwip avec timeout court (non destructif).
@@ -57,7 +58,7 @@ public:
       case 3: updateLan(in); break;
       default: break;
     }
-    if (in.pressed('e') && _tab > 0) _prompt.open("Cible (IP)", _target, false, 15);
+    if (in.pressed('e') && _tab > 0) _prompt.open(L3("Cible (IP)", "Target (IP)", "Target (IP)"), _target, false, 15);
     if (in.pEnter && _tab == 1 && !_pingRunning) { _pingRunning = true; _pingCount = 0; _pingOk = 0; _pingSamples.clear(); }
     if (in.pEnter && _tab == 2 && !_portRunning) startPortScan();
     if (in.pEnter && _tab == 3 && !_lanRunning) startLanScan();
@@ -126,7 +127,7 @@ private:
     if (_portIdx >= _portsToScan.size()) {
       _portRunning = false;
       AudioFX::ok();
-      toast(String(_portsOpen.size()) + " ports ouverts");
+      toast(String(_portsOpen.size()) + L3(" ports ouverts", " open ports", " porte aperte"));
     }
   }
 
@@ -149,12 +150,12 @@ private:
     if (_lanNext > _lanEnd) {
       _lanRunning = false;
       AudioFX::ok();
-      toast(String(_lanFound.size()) + " hote(s) trouve(s)");
+      toast(String(_lanFound.size()) + L3(" hote(s) trouve(s)", " host(s) found", " host trovati"));
     }
   }
 
   void drawTabs() {
-    static const char* names[4] = {"Infos", "Ping", "Ports", "LAN"};
+    const char* names[4] = {L3("Infos", "Info", "Info"), "Ping", L3("Ports", "Ports", "Porte"), "LAN"};
     drawTabBar(names, 4, _tab);
   }
 
@@ -170,7 +171,7 @@ private:
       y += 11;
     }
     CANVAS->setTextColor(t.sub);
-    drawFooterBar(_tab == 0 ? "Tab:Onglet" : "ENT:Lancer  e:Cible  Tab:Onglet");
+    drawFooterBar(_tab == 0 ? L3("Tab:Onglet", "Tab:Tab", "Tab:Scheda") : L3("ENT:Lancer  e:Cible  Tab:Onglet", "ENT:Run  e:Target  Tab:Tab", "ENT:Avvia  e:Target  Tab:Sch."));
     CANVAS->setTextDatum(top_left);
     (void)t;
   }
@@ -187,25 +188,25 @@ private:
         lines = {
           "SSID: " + WiFi.SSID(),
           "IP: " + WiFi.localIP().toString(),
-          "Passerelle: " + WiFi.gatewayIP().toString(),
-          "Masque: " + WiFi.subnetMask().toString(),
+          String(L3("Passerelle: ", "Gateway: ", "Gateway: ")) + WiFi.gatewayIP().toString(),
+          String(L3("Masque: ", "Mask: ", "Mask: ")) + WiFi.subnetMask().toString(),
           "DNS: " + WiFi.dnsIP().toString(),
           "MAC: " + String(mac),
-          "RSSI: " + String(WiFi.RSSI()) + " dBm  Canal " + String(WiFi.channel()),
+          "RSSI: " + String(WiFi.RSSI()) + L3(" dBm  Canal ", " dBm  Ch ", " dBm  Can ") + String(WiFi.channel()),
         };
       } else {
-        lines = {"Non connecte au Wi-Fi.", "Ouvrez l'app Wi-Fi pour vous connecter."};
+        lines = {L3("Non connecte au Wi-Fi.", "Not connected to Wi-Fi.", "Non connesso al Wi-Fi."), L3("Parametres > Wi-Fi pour connecter.", "Open Settings > Wi-Fi to connect.", "Apri Impostazioni > Wi-Fi.")};
       }
       drawLines(lines);
     } else if (_tab == 1) {
       std::vector<String> lines;
-      lines.push_back("Cible: " + targetOrGateway() + " (TCP/53)");
-      if (_pingCount == 0) lines.push_back("Entree pour demarrer (20 sondes)");
+      lines.push_back(String(L3("Cible: ", "Target: ", "Target: ")) + targetOrGateway() + " (TCP/53)");
+      if (_pingCount == 0) lines.push_back(L3("Entree pour demarrer (20 sondes)", "Press Enter to start (20 probes)", "Premi Invio per avviare (20)"));
       else {
-        lines.push_back("Envoyes: " + String(_pingCount) + "  OK: " + String(_pingOk));
+        lines.push_back(String(L3("Envoyes: ", "Sent: ", "Inviati: ")) + String(_pingCount) + "  OK: " + String(_pingOk));
         if (_pingOk) {
           lines.push_back("Min: " + String(_pingMin) + " ms  Max: " + String(_pingMax) + " ms");
-          lines.push_back("Moy: " + String(_pingSum / _pingOk) + " ms");
+          lines.push_back(String(L3("Moy: ", "Avg: ", "Med: ")) + String(_pingSum / _pingOk) + " ms");
         }
       }
       drawLines(lines);
@@ -224,18 +225,18 @@ private:
       }
     } else if (_tab == 2) {
       std::vector<String> lines;
-      lines.push_back("Cible: " + targetOrGateway());
+      lines.push_back(String(L3("Cible: ", "Target: ", "Target: ")) + targetOrGateway());
       if (_portRunning) lines.push_back("Scan " + String(_portIdx) + "/" + String(_portsToScan.size()) + "...");
-      else lines.push_back("Entree pour scanner 15 ports courants");
-      lines.push_back("Ouverts: " + (String)(_portsOpen.empty() ? "aucun" : ""));
-      for (auto p : _portsOpen) lines.push_back("  port " + String(p) + " OUVERT");
+      else lines.push_back(L3("Entree pour scanner 15 ports courants", "Enter to scan 15 common ports", "Invio per scansionare 15 porte"));
+      lines.push_back(String(L3("Ouverts: ", "Open: ", "Aperte: ")) + (_portsOpen.empty() ? L3("aucun", "none", "nessuna") : ""));
+      for (auto p : _portsOpen) lines.push_back("  port " + String(p) + L3(" OUVERT", " OPEN", " APERTA"));
       drawLines(lines);
     } else {
       std::vector<String> lines;
-      lines.push_back("Sous-reseau: " + String(WiFi.gatewayIP().toString()));
+      lines.push_back(String(L3("Sous-reseau: ", "Subnet: ", "Sottorete: ")) + String(WiFi.gatewayIP().toString()));
       if (_lanRunning) lines.push_back("Scan .1-.64: " + String(_lanNext) + "/64");
-      else lines.push_back("Entree pour decouvrir (80/443)");
-      for (auto& s : _lanFound) lines.push_back("  hote " + s);
+      else lines.push_back(L3("Entree pour decouvrir (80/443)", "Enter to discover (80/443)", "Invio per rilevare (80/443)"));
+      for (auto& s : _lanFound) lines.push_back(String(L3("  hote ", "  host ", "  host ")) + s);
       drawLines(lines);
     }
   }

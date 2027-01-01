@@ -2,6 +2,7 @@
 #include "core/ui.h"
 #include "core/audio.h"
 #include <vector>
+#include "core/i18n.h"
 
 // Snake Material : particules, accelere progressivement, sons synthe.
 class SnakeApp : public AppBase {
@@ -134,23 +135,23 @@ private:
     CANVAS->setTextColor(t.text);
     CANVAS->setTextDatum(top_left);
     char buf[32];
-    snprintf(buf, sizeof(buf), "Score %d", _score);
+    snprintf(buf, sizeof(buf), L3("Score %d", "Score %d", "Punti %d"), _score);
     CANVAS->drawString(buf, 8, 4);
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(top_right);
-    CANVAS->drawString("Esc=Quitter", scrW() - 8, 6);
+    CANVAS->drawString(L3("Esc=Quitter", "Esc=Exit", "Esc=Esci"), scrW() - 8, 6);
     CANVAS->setTextDatum(top_left);
     if (_over) {
       CANVAS->fillRoundRect(45, 48, 150, 44, 14, t.surfaceHigh);
       CANVAS->setTextDatum(middle_center);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.danger);
-      CANVAS->drawString("Partie terminee", scrW() / 2, 64);
+      CANVAS->drawString(L3("Partie terminee", "Game Over", "Fine partita"), scrW() / 2, 64);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.text);
       char b2[40];
-      snprintf(b2, sizeof(b2), "Score: %d — Entree pour rejouer", _score);
+      snprintf(b2, sizeof(b2), L3("Score: %d - Entree rejouer", "Score: %d - Enter retry", "Punti: %d - Invio rigioca"), _score);
       CANVAS->drawString(b2, scrW() / 2, 80);
       CANVAS->setTextDatum(top_left);
     }

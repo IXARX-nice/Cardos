@@ -78,12 +78,12 @@ public:
       if (in.pressed('f')) {
         if (_confirmFormat) {
           bool ok = LittleFS.format();
-          toast(ok ? "LittleFS OK" : "Err LFS");
+          toast(ok ? "LittleFS OK" : L3("Err LFS", "LFS Err", "Err LFS"));
           _confirmFormat = false;
           if (ok) AudioFX::ok(); else AudioFX::err();
         } else {
           _confirmFormat = true;
-          toast("f x2 = Format LittleFS", 2500);
+          toast(L3("f x2 = Formater LittleFS", "f x2 = Format LittleFS", "f x2 = Formatta LittleFS"), 2500);
         }
       }
       draw();
@@ -160,7 +160,7 @@ private:
     for (int i = 0; i < n && i < 20; i++) {
       BLEAdvertisedDevice dev = results.getDevice(i);
       BtItem it;
-      it.name = dev.haveName() ? String(dev.getName().c_str()) : String("(no name)");
+      it.name = dev.haveName() ? String(dev.getName().c_str()) : String(L3("(sans nom)", "(no name)", "(senza nome)"));
       it.addr = String(dev.getAddress().toString().c_str());
       it.rssi = dev.getRSSI();
       _btList.push_back(it);
@@ -273,7 +273,7 @@ private:
           String ssid = saved[(size_t)_subSel].ssid;
           WIFI_MGR.forgetNetwork(ssid);
           if (_subSel >= (int)WIFI_MGR.saved().size() && _subSel > 0) _subSel--;
-          toast("Del: " + ssid, 1100);
+          toast(String(L3("Suppr: ", "Del: ", "Rim: ")) + ssid, 1100);
           AudioFX::notify();
         }
       }
@@ -286,7 +286,7 @@ private:
     if (!WIFI_MGR.isEnabled()) WIFI_MGR.setEnabled(true);
     bool savedOk = WIFI_MGR.saveNetwork(_pendingWifiSsid, pw);
     WIFI_MGR.connect(_pendingWifiSsid, pw, true);
-    toast(savedOk ? _pendingWifiSsid : "Err SD wifi.txt", 1600);
+    toast(savedOk ? _pendingWifiSsid : String(L3("Err SD wifi.txt", "SD wifi.txt err", "Err SD wifi.txt")), 1600);
     if (savedOk) AudioFX::ok(); else AudioFX::err();
   }
 
@@ -329,7 +329,7 @@ private:
     snprintf(_valBuf[11], 28, "%s", SYS.s.btOn ? "ON" : "OFF");
     snprintf(_valBuf[12], 28, "%u", (unsigned)_btList.size());
     snprintf(_valBuf[13], 28, "%s", SYS.s.kbdLock ? "ON" : "OFF");
-    snprintf(_valBuf[14], 28, "%s", SYS.clockValid() ? SYS.timeStr().c_str() : "Sync");
+    snprintf(_valBuf[14], 28, "%s", SYS.clockValid() ? SYS.timeStr().c_str() : L3("Sync", "Sync", "Sincr"));
     snprintf(_valBuf[15], 28, "HHMM");
     snprintf(_valBuf[16], 28, "%s", SYS.s.storeUrl.length() ? "URL" : "GitHub");
     snprintf(_valBuf[17], 28, CARDOS_VERSION);
@@ -413,13 +413,13 @@ private:
   void applyTimeInput() {
     String v = _prompt.value;
     v.replace(":", "");
-    if (v.length() < 3) { toast("HHMM!"); AudioFX::err(); return; }
+    if (v.length() < 3) { toast(L3("Format HHMM !", "Use HHMM!", "Formato HHMM!")); AudioFX::err(); return; }
     int h, m;
     if (v.length() == 3) { h = v[0] - '0'; m = (v[1] - '0') * 10 + (v[2] - '0'); }
     else { h = (v[0] - '0') * 10 + (v[1] - '0'); m = (v[2] - '0') * 10 + (v[3] - '0'); }
-    if (h < 0 || h > 23 || m < 0 || m > 59) { toast("HHMM!"); AudioFX::err(); return; }
+    if (h < 0 || h > 23 || m < 0 || m > 59) { toast(L3("Format HHMM !", "Use HHMM!", "Formato HHMM!")); AudioFX::err(); return; }
     if (SYS.setClock(h, m)) { toast(SYS.timeStr()); AudioFX::ok(); }
-    else { toast("Err"); AudioFX::err(); }
+    else { toast(L3("Erreur", "Error", "Errore")); AudioFX::err(); }
   }
 
   void applyStoreUrl() {
@@ -441,11 +441,11 @@ private:
       case 13: SYS.s.kbdLock = !SYS.s.kbdLock; SYS.save(); break;
       case 14:
         if (!WIFI_MGR.isEnabled()) WIFI_MGR.setEnabled(true);
-        toast("NTP...");
+        toast(L3("Sync NTP...", "NTP sync...", "Sincr NTP..."));
         if (SYS.syncNtp()) { toast(SYS.timeStr()); AudioFX::ok(); }
-        else { toast("NTP KO"); AudioFX::err(); }
+        else { toast(L3("Echec NTP", "NTP failed", "NTP fallito")); AudioFX::err(); }
         break;
-      case 15: _promptMode = 0; _prompt.open("HHMM", SYS.clockValid() ? SYS.timeStr() : "1200", false, 5); break;
+      case 15: _promptMode = 0; _prompt.open(L3("Heure (HHMM)", "Time (HHMM)", "Ora (HHMM)"), SYS.clockValid() ? SYS.timeStr() : "1200", false, 5); break;
       case 16: _promptMode = 1; _prompt.open("URL index.json", SYS.s.storeUrl, false, 160); break;
       case 17: _page = 1; break;
       case 18: SYS.reboot(); break;
@@ -462,12 +462,12 @@ private:
     struct Line { const char* k; String v; };
     Line lines[] = {
       {"OS", CARDOS_NAME " " CARDOS_VERSION},
-      {"Lang", String(langName(SYS.lang()))},
+      {L3("Langue", "Lang", "Lingua"), String(langName(SYS.lang()))},
       {"SoC", String(ESP.getChipModel()) + " @" + String((int)ESP.getCpuFreqMHz()) + "MHz"},
       {"Flash", STO.fmtSize(ESP.getFlashChipSize())},
       {"Heap", STO.fmtSize(ESP.getFreeHeap())},
       {"SD", STO.sdOk ? STO.fmtSize(STO.freeBytes(STO.fsByIndex(0))) : "OFF"},
-      {"Theme", String(SYS.theme().name) + " / " + M3_STYLE_NAMES[SYS.s.m3Style % 5]},
+      {L3("Theme", "Theme", "Tema"), String(SYS.theme().name) + " / " + M3_STYLE_NAMES[SYS.s.m3Style % 5]},
     };
     int y = CONTENT_Y + 9;
     for (auto& l : lines) {

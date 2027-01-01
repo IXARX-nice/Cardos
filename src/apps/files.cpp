@@ -12,7 +12,7 @@
 
 class FilesApp : public AppBase {
 public:
-  const char* title() const override { return "Fichiers"; }
+  const char* title() const override { return L3("Fichiers", "Files", "File"); }
   bool wantsEsc() const override {
     return _mode == Mode::Browse && _path == "/" && !_prompt.active && !_ctxMenu.active();
   }
@@ -25,7 +25,7 @@ public:
     _scroll = 0;
     _mode = Mode::Browse;
     _confirmDelete = false;
-    _ctxMenu.configure("Fichiers", "Actions", _ctxItems, 0, _ctxActions, CTX_ACT_COUNT);
+    _ctxMenu.configure(L3("Fichiers", "Files", "File"), L3("Actions", "Actions", "Azioni"), _ctxItems, 0, _ctxActions, CTX_ACT_COUNT);
     reload();
   }
 
@@ -96,23 +96,34 @@ private:
   // Sous-menu contextuel split-pane reutilisable (touche m / Opt)
   SubMenu _ctxMenu;
   static constexpr int CTX_ACT_COUNT = 11;
-  SubMenuItem _ctxItems[1] = {{"Selection", "", nullptr, nullptr, 3, false, 0.f, 0}};
-  static const SubMenuItem _ctxActions[CTX_ACT_COUNT];
+  SubMenuItem _ctxItems[1] = {{"", "", nullptr, nullptr, 3, false, 0.f, 0}};
+  SubMenuItem _ctxActions[CTX_ACT_COUNT];
   char _ctxTitleBuf[40] = "Actions";
 
   void openContextMenu() {
+    _ctxActions[0]  = {L3("Ouvrir", "Open", "Apri"), L3("Ouvrir element", "Open item", "Apri elemento"), "ENT", nullptr, 0, false, 0.f, 0};
+    _ctxActions[1]  = {L3("Nouv. fichier", "New file", "Nuovo file"), L3("Creer un .txt", "Create a .txt", "Crea un .txt"), "n", nullptr, 0, false, 0.f, 0};
+    _ctxActions[2]  = {L3("Nouv. dossier", "New folder", "Nuova cart."), L3("Creer un dossier", "Create a folder", "Crea cartella"), "^F", nullptr, 0, false, 0.f, 0};
+    _ctxActions[3]  = {L3("Renommer", "Rename", "Rinomina"), L3("Renommer", "Rename item", "Rinomina"), "r", nullptr, 0, false, 0.f, 0};
+    _ctxActions[4]  = {L3("Copier", "Copy", "Copia"), L3("Vers presse-papiers", "To clipboard", "Negli appunti"), "c", nullptr, 0, false, 0.f, 0};
+    _ctxActions[5]  = {L3("Couper", "Cut", "Taglia"), L3("Deplacer au collage", "Move on paste", "Sposta incolla"), "x", nullptr, 0, false, 0.f, 0};
+    _ctxActions[6]  = {L3("Coller", "Paste", "Incolla"), L3("Coller ici", "Paste here", "Incolla qui"), "v", nullptr, 0, false, 0.f, 0};
+    _ctxActions[7]  = {L3("Proprietes", "Properties", "Proprieta"), L3("Details du fichier", "File details", "Dettagli file"), "p", nullptr, 0, false, 0.f, 0};
+    _ctxActions[8]  = {L3("Supprimer", "Delete", "Elimina"), L3("Supprimer element", "Delete item", "Elimina elem."), "DEL", nullptr, 0, false, 0.f, 0xFF7B72};
+    _ctxActions[9]  = {L3("Fond d'ecran", "Wallpaper", "Sfondo"), L3("Appliquer ce .bmp", "Apply this .bmp", "Applica .bmp"), "f", nullptr, 0, false, 0.f, 0x5CE0A8};
+    _ctxActions[10] = {L3("Retirer fond", "Clear wall.", "Togli sfondo"), L3("Revenir au theme", "Back to theme", "Torna al tema"), nullptr, nullptr, 0, false, 0.f, 0};
     if (_entries.empty()) {
-      _ctxItems[0] = {"(dossier vide)", "Utilisez Nouv. fichier", nullptr, STO.fsName(_fs), 3, false, 0.f, 0};
-      snprintf(_ctxTitleBuf, sizeof(_ctxTitleBuf), "Dossier");
+      _ctxItems[0] = {L3("(dossier vide)", "(empty folder)", "(cartella vuota)"), L3("Utilisez Nouv. fichier", "Use New file", "Usa Nuovo file"), nullptr, STO.fsName(_fs), 3, false, 0.f, 0};
+      snprintf(_ctxTitleBuf, sizeof(_ctxTitleBuf), "%s", L3("Dossier", "Folder", "Cartella"));
     } else {
       const FSEntry& e = _entries[_sel];
       strncpy(_ctxTitleBuf, e.name.c_str(), sizeof(_ctxTitleBuf) - 1);
       _ctxTitleBuf[sizeof(_ctxTitleBuf) - 1] = '\0';
-      _ctxItems[0] = {e.isDir ? "Dossier" : "Fichier",
-                      _clipPath.length() ? "Presse-papiers pret" : "Choisir une action",
+      _ctxItems[0] = {e.isDir ? L3("Dossier", "Folder", "Cartella") : L3("Fichier", "File", "File"),
+                      _clipPath.length() ? L3("Presse-papiers pret", "Clipboard ready", "Appunti pronti") : L3("Choisir une action", "Pick an action", "Scegli azione"),
                       "m", STO.fsName(_fs), 3, false, 0.f, 0};
     }
-    _ctxMenu.configure("Fichiers", _ctxTitleBuf, _ctxItems, 1, _ctxActions, CTX_ACT_COUNT);
+    _ctxMenu.configure(L3("Fichiers", "Files", "File"), _ctxTitleBuf, _ctxItems, 1, _ctxActions, CTX_ACT_COUNT);
     _ctxMenu.setSplitWidth(96);
     _ctxMenu.open(0);
     _ctxMenu.setPane(1); // focus immediat sur le volet d'actions
@@ -122,19 +133,19 @@ private:
     int n = (int)_entries.size();
     switch (act) {
       case 0: if (n > 0) openSelected(); break;
-      case 1: _promptKind = PromptKind::NewFile; _prompt.open("Nouveau fichier (.txt)", ""); break;
-      case 2: _promptKind = PromptKind::NewFolder; _prompt.open("Nouveau dossier", ""); break;
-      case 3: if (n > 0) { _promptKind = PromptKind::Rename; _prompt.open("Renommer", _entries[_sel].name); } break;
+      case 1: _promptKind = PromptKind::NewFile; _prompt.open(L3("Nouveau fichier (.txt)", "New file (.txt)", "Nuovo file (.txt)"), ""); break;
+      case 2: _promptKind = PromptKind::NewFolder; _prompt.open(L3("Nouveau dossier", "New folder", "Nuova cartella"), ""); break;
+      case 3: if (n > 0) { _promptKind = PromptKind::Rename; _prompt.open(L3("Renommer", "Rename", "Rinomina"), _entries[_sel].name); } break;
       case 4:
         if (n > 0) {
           _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = false;
-          toast("Copie: " + _clipName);
+          toast(String(L3("Copie: ", "Copied: ", "Copiato: ")) + _clipName);
         }
         break;
       case 5:
         if (n > 0) {
           _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = true;
-          toast("Coupe: " + _clipName);
+          toast(String(L3("Coupe: ", "Cut: ", "Tagliato: ")) + _clipName);
         }
         break;
       case 6: pasteClipboard(); break;
@@ -142,7 +153,7 @@ private:
       case 8:
         if (n > 0) {
           bool ok = STO.removePath(_fs, curPath());
-          toast(ok ? "Supprime" : "Echec (non vide ?)");
+          toast(ok ? L3("Supprime", "Deleted", "Eliminato") : L3("Echec (non vide ?)", "Failed (not empty?)", "Fallito (non vuota?)"));
           if (ok) AudioFX::ok(); else AudioFX::err();
           reload();
         }
@@ -150,16 +161,16 @@ private:
       case 9:
         if (n > 0 && !_entries[_sel].isDir && STO.extOf(_entries[_sel].name) == ".bmp") {
           SYS.setWallpaper(curPath());
-          toast("Fond d'ecran applique !");
+          toast(L3("Fond d'ecran applique !", "Wallpaper applied!", "Sfondo applicato!"));
           AudioFX::ok();
         } else {
-          toast("Selectionnez un .bmp");
+          toast(L3("Selectionnez un .bmp", "Select a .bmp", "Seleziona un .bmp"));
           AudioFX::err();
         }
         break;
       case 10:
         SYS.setWallpaper("");
-        toast("Fond d'ecran retire");
+        toast(L3("Fond d'ecran retire", "Wallpaper cleared", "Sfondo rimosso"));
         AudioFX::back();
         break;
       default: break;
@@ -167,7 +178,7 @@ private:
   }
 
   void pasteClipboard() {
-    if (!_clipPath.length()) { toast("Presse-papiers vide"); AudioFX::err(); return; }
+    if (!_clipPath.length()) { toast(L3("Presse-papiers vide", "Clipboard empty", "Appunti vuoti")); AudioFX::err(); return; }
     String dest = fullPath(_clipName);
     bool ok = false;
     File chk = _fs->open(_clipPath.c_str());
@@ -176,7 +187,7 @@ private:
     if (isDir) ok = _fs->mkdir(dest.c_str());
     else ok = STO.copyFile(_fs, _clipPath, dest);
     if (ok && _clipCut) { STO.removePath(_fs, _clipPath); _clipPath = ""; _clipName = ""; }
-    toast(ok ? "Colle" : "Echec collage");
+    toast(ok ? L3("Colle", "Pasted", "Incollato") : L3("Echec collage", "Paste failed", "Incolla fallito"));
     if (ok) AudioFX::ok(); else AudioFX::err();
     reload();
   }
@@ -227,7 +238,7 @@ private:
       playWavFile(p);
       _mode = Mode::Wav;
     } else if (ext == ".mp3") {
-      toast("MP3 non supporte (WAV ok)");
+      toast(L3("MP3 non supporte (WAV ok)", "MP3 unsupported (WAV ok)", "MP3 non supp. (WAV ok)"));
       AudioFX::err();
     } else {
       showProps(e, p);
@@ -249,8 +260,8 @@ private:
     time_t mt = 0;
     if (f) { mt = f.getLastWrite(); f.close(); }
     char buf[256];
-    snprintf(buf, sizeof(buf), "Nom: %s\nType: %s\nTaille: %s\nModifie: %s\nChemin: %s",
-             e.name.c_str(), e.isDir ? "Dossier" : STO.extOf(e.name).c_str(),
+    snprintf(buf, sizeof(buf), L3("Nom: %s\nType: %s\nTaille: %s\nModifie: %s\nChemin: %s", "Name: %s\nType: %s\nSize: %s\nModified: %s\nPath: %s", "Nome: %s\nTipo: %s\nDim: %s\nModif: %s\nPerc: %s"),
+             e.name.c_str(), e.isDir ? L3("Dossier", "Folder", "Cartella") : STO.extOf(e.name).c_str(),
              STO.fmtSize(e.size).c_str(),
              localtime_r(&mt, &tmv) ? asctime(&tmv) : "?", p.c_str());
     _propsText = buf;
@@ -264,19 +275,19 @@ private:
     switch (_promptKind) {
       case PromptKind::NewFile: {
         String p = fullPath(v.indexOf('.') < 0 ? v + ".txt" : v);
-        if (STO.writeFile(_fs, p, "")) { toast("Fichier cree"); AudioFX::ok(); }
-        else { toast("Erreur creation"); AudioFX::err(); }
+        if (STO.writeFile(_fs, p, "")) { toast(L3("Fichier cree", "File created", "File creato")); AudioFX::ok(); }
+        else { toast(L3("Erreur creation", "Create error", "Errore creazione")); AudioFX::err(); }
         break;
       }
       case PromptKind::NewFolder:
-        if (_fs->mkdir(fullPath(v).c_str())) { toast("Dossier cree"); AudioFX::ok(); }
-        else { toast("Erreur creation"); AudioFX::err(); }
+        if (_fs->mkdir(fullPath(v).c_str())) { toast(L3("Dossier cree", "Folder created", "Cartella creata")); AudioFX::ok(); }
+        else { toast(L3("Erreur creation", "Create error", "Errore creazione")); AudioFX::err(); }
         break;
       case PromptKind::Rename: {
         String from = curPath();
         String to = fullPath(v);
-        if (STO.renamePath(_fs, from, to)) { toast("Renomme"); AudioFX::ok(); }
-        else { toast("Echec renommage"); AudioFX::err(); }
+        if (STO.renamePath(_fs, from, to)) { toast(L3("Renomme", "Renamed", "Rinominato")); AudioFX::ok(); }
+        else { toast(L3("Echec renommage", "Rename failed", "Rinomina fallita")); AudioFX::err(); }
         break;
       }
       default: break;
@@ -305,22 +316,22 @@ private:
       if (STO.sdOk && STO.lfsOk) {
         _fs = (_fs == (fs::FS*)&SD) ? STO.fsByIndex(1) : STO.fsByIndex(0);
         _path = "/"; _sel = 0; reload();
-        toast(String("Stockage: ") + STO.fsName(_fs));
+        toast(String(L3("Stockage: ", "Storage: ", "Archivio: ")) + STO.fsName(_fs));
         AudioFX::tabSwitch();
       } else {
-        toast("Un seul stockage disponible");
+        toast(L3("Un seul stockage disponible", "Only one storage available", "Solo un archivio disp."));
       }
       return;
     }
-    if (in.pressed('n')) { _promptKind = PromptKind::NewFile; _prompt.open("Nouveau fichier (.txt)", ""); }
-    else if (in.pressed('f') && in.ctrl) { _promptKind = PromptKind::NewFolder; _prompt.open("Nouveau dossier", ""); }
-    else if (in.pressed('r') && n > 0) { _promptKind = PromptKind::Rename; _prompt.open("Renommer", _entries[_sel].name); }
+    if (in.pressed('n')) { _promptKind = PromptKind::NewFile; _prompt.open(L3("Nouveau fichier (.txt)", "New file (.txt)", "Nuovo file (.txt)"), ""); }
+    else if (in.pressed('f') && in.ctrl) { _promptKind = PromptKind::NewFolder; _prompt.open(L3("Nouveau dossier", "New folder", "Nuova cartella"), ""); }
+    else if (in.pressed('r') && n > 0) { _promptKind = PromptKind::Rename; _prompt.open(L3("Renommer", "Rename", "Rinomina"), _entries[_sel].name); }
     else if (in.pressed('c') && n > 0) {
       _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = false;
-      toast("Copie: " + _clipName);
+      toast(String(L3("Copie: ", "Copied: ", "Copiato: ")) + _clipName);
     } else if (in.pressed('x') && n > 0) {
       _clipPath = curPath(); _clipName = _entries[_sel].name; _clipCut = true;
-      toast("Coupe: " + _clipName);
+      toast(String(L3("Coupe: ", "Cut: ", "Tagliato: ")) + _clipName);
     } else if (in.pressed('v')) {
       pasteClipboard();
     } else if (in.pressed('p') && n > 0) {
@@ -328,11 +339,11 @@ private:
     } else if (in.pDel && n > 0) {
       if (!_confirmDelete) {
         _confirmDelete = true;
-        toast("Del confirme la suppression", 2200);
+        toast(L3("Del confirme la suppression", "Del confirms delete", "Del conferma eliminaz."), 2200);
         AudioFX::err();
       } else {
         bool ok = STO.removePath(_fs, curPath());
-        toast(ok ? "Supprime" : "Echec (non vide ?)");
+        toast(ok ? L3("Supprime", "Deleted", "Eliminato") : L3("Echec (non vide ?)", "Failed (not empty?)", "Fallito (non vuota?)"));
         if (ok) AudioFX::ok();
         reload();
       }
@@ -356,7 +367,7 @@ private:
   void updateImage(const InputState& in) {
     if (in.pressed('f') && STO.extOf(_viewPath) == ".bmp") {
       SYS.setWallpaper(_viewPath);
-      toast("Fond d'ecran applique !");
+      toast(L3("Fond d'ecran applique !", "Wallpaper applied!", "Sfondo applicato!"));
       AudioFX::ok();
     }
     if (in.pEsc || in.pBackspace) { _mode = Mode::Browse; AudioFX::back(); }
@@ -364,7 +375,7 @@ private:
   void updateWav(const InputState& in) {
     _wav.update();
     if (in.pEnter) {
-      if (_wav.isPlaying()) { stopAudio(); toast("Lecture arretee"); }
+      if (_wav.isPlaying()) { stopAudio(); toast(L3("Lecture arretee", "Playback stopped", "Riproduzione fermata")); }
       else { playWavFile(_viewPath); }
     }
     if (in.pEsc || in.pBackspace) { stopAudio(); _mode = Mode::Browse; AudioFX::back(); }
@@ -406,12 +417,12 @@ private:
         CANVAS->setFont(&fonts::FreeSans9pt7b);
         CANVAS->setTextColor(t.danger);
         CANVAS->setTextDatum(middle_center);
-        CANVAS->drawString("Image illisible", scrW() / 2, scrH() / 2);
+        CANVAS->drawString(L3("Image illisible", "Unreadable image", "Immagine illeggibile"), scrW() / 2, scrH() / 2);
       }
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.primary);
       CANVAS->setTextDatum(bottom_center);
-      drawFooterBar(STO.extOf(_viewPath) == ".bmp" ? "f:Fond ecran  ESC:Retour" : "ESC:Retour");
+      drawFooterBar(STO.extOf(_viewPath) == ".bmp" ? L3("f:Fond ecran  ESC:Retour", "f:Wallpaper  ESC:Back", "f:Sfondo  ESC:Indietro") : L3("ESC:Retour", "ESC:Back", "ESC:Indietro"));
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -438,14 +449,14 @@ private:
         if (y >= scrH() - 14 && lineNo > _textTop + 12) break;
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("ESC:Retour  Haut/Bas:Scroll");
+      drawFooterBar(L3("ESC:Retour  Haut/Bas:Scroll", "ESC:Back  Up/Dn:Scroll", "ESC:Indietro  Su/Giu:Scroll"));
       return;
     }
     if (_mode == Mode::Wav) {
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_wav.isPlaying() ? t.primary : t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_wav.isPlaying() ? "Lecture WAV" : "Arrete", scrW() / 2, 46);
+      CANVAS->drawString(_wav.isPlaying() ? L3("Lecture WAV", "Playing WAV", "Riproduz. WAV") : L3("Arrete", "Stopped", "Fermo"), scrW() / 2, 46);
       CANVAS->setFont(&fonts::Font2);
       char pbuf[40];
       truncateText(_viewPath.c_str(), scrW() - 20, pbuf, sizeof(pbuf));
@@ -461,7 +472,7 @@ private:
       CANVAS->setTextColor(t.text);
       CANVAS->drawString(tbuf, scrW() / 2, 94);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("ENT:Play/Stop  ESC:retour", scrW() / 2, 112);
+      CANVAS->drawString(L3("ENT:Play/Stop  ESC:retour", "ENT:Play/Stop  ESC:back", "ENT:Play/Stop  ESC:ind."), scrW() / 2, 112);
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -494,25 +505,13 @@ private:
       String s = e.isDir ? ("/" + e.name) : (e.name + "  " + STO.fmtSize(e.size));
       names.push_back(s);
     }
-    if (names.empty()) names.push_back("(dossier vide — touche m)");
+    if (names.empty()) names.push_back(L3("(dossier vide - touche m)", "(empty folder - press m)", "(vuota - tasto m)"));
     _scroll = drawMenuList(4, CONTENT_Y + 16, scrW() - 8, 13, names, _sel, _scroll,
                            t.primaryContainer, 14);
     drawFooterBar(tr(StrId::FTR_FILES_BROWSE));
   }
 };
 
-const SubMenuItem FilesApp::_ctxActions[FilesApp::CTX_ACT_COUNT] = {
-  {"Ouvrir",       "Ouvrir dossier/fichier", "ENT", nullptr, 0, false, 0.f, 0},
-  {"Nouv. fichier","Creer un .txt",          "n",   nullptr, 0, false, 0.f, 0},
-  {"Nouv. dossier","Creer un dossier",       "^F",  nullptr, 0, false, 0.f, 0},
-  {"Renommer",     "Renommer la selection",  "r",   nullptr, 0, false, 0.f, 0},
-  {"Copier",       "Vers presse-papiers",    "c",   nullptr, 0, false, 0.f, 0},
-  {"Couper",       "Deplacer au collage",    "x",   nullptr, 0, false, 0.f, 0},
-  {"Coller",       "Coller ici",             "v",   nullptr, 0, false, 0.f, 0},
-  {"Proprietes",   "Details du fichier",     "p",   nullptr, 0, false, 0.f, 0},
-  {"Supprimer",    "Supprimer element",      "DEL", nullptr, 0, false, 0.f, 0xFF7B72},
-  {"Fond d'ecran", "Appliquer ce .bmp",      "f",   nullptr, 0, false, 0.f, 0x5CE0A8},
-  {"Retirer fond", "Revenir au theme",       nullptr,nullptr,0, false, 0.f, 0},
-};
+
 
 AppBase* createFilesApp() { return new FilesApp(); }

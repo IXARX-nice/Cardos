@@ -13,11 +13,6 @@ static constexpr int TILE_START = 2;
 static constexpr int TILE_COUNT = TILE_COLS * TILE_ROWS;
 static constexpr int TOTAL_ITEMS = TILE_START + TILE_COUNT;
 
-static const char* const TILE_LABELS[TILE_COUNT] = {
-  "WiFi", "BT", "Son", "Torche", "Verr.",
-  "Shot", "Red.", "Veille", "Reboot", "Dim"
-};
-
 static uint8_t nextDimValue(uint8_t cur) {
   static const uint8_t vals[6] = {0, 10, 15, 20, 25, 30};
   for (int i = 0; i < 6; i++) {
@@ -201,13 +196,13 @@ QuickAction QuickMenu::update(const InputState& in) {
     if (in.pDel || in.pressed('x')) {
       if (actCount && _taskSel == 2) {
         TASKS.closeCurrent();
-        toast("App fermee", 1100);
+        toast(L3("App fermee", "App closed", "App chiusa"), 1100);
         AudioFX::back();
       } else {
         int bi = _taskSel - (2 + actCount);
         if (bi >= 0 && bi < bgCount) {
           TASKS.killTask((size_t)bi);
-          toast("Tache fermee (RAM liberee)", 1200);
+          toast(L3("Tache fermee", "Task closed", "Attivita chiusa"), 1200);
           AudioFX::back();
         }
       }
@@ -222,7 +217,7 @@ QuickAction QuickMenu::update(const InputState& in) {
       }
       if (_taskSel == 1) {
         TASKS.closeAll();
-        toast("Toutes les apps fermees", 1300);
+        toast(L3("Toutes les apps fermees", "All apps closed", "Tutte le app chiuse"), 1300);
         AudioFX::back();
         return QuickAction::None;
       }
@@ -310,7 +305,7 @@ QuickAction QuickMenu::update(const InputState& in) {
       switch (tile) {
         case 0:
           WIFI_MGR.setEnabled(!WIFI_MGR.isEnabled());
-          toast(WIFI_MGR.isEnabled() ? "Wi-Fi active" : "Wi-Fi desactive", 1200);
+          toast(WIFI_MGR.isEnabled() ? L3("Wi-Fi active", "Wi-Fi enabled", "Wi-Fi attivo") : L3("Wi-Fi desactive", "Wi-Fi disabled", "Wi-Fi spento"), 1200);
           AudioFX::ok();
           break;
         case 1:
@@ -320,7 +315,7 @@ QuickAction QuickMenu::update(const InputState& in) {
           break;
         case 2:
           SYS.setSilent(!SYS.s.silent);
-          toast(SYS.s.silent ? "Mode silencieux" : "Son active", 1200);
+          toast(SYS.s.silent ? L3("Mode silencieux", "Silent mode", "Modo silenzioso") : L3("Son active", "Sound on", "Audio attivo"), 1200);
           AudioFX::ok();
           break;
         case 3:
@@ -331,7 +326,7 @@ QuickAction QuickMenu::update(const InputState& in) {
         case 4:
           SYS.s.kbdLock = !SYS.s.kbdLock;
           SYS.save();
-          toast(SYS.s.kbdLock ? "Clavier verrouille" : "Clavier libre", 1200);
+          toast(SYS.s.kbdLock ? L3("Clavier verrouille", "Keyboard locked", "Tastiera bloccata") : L3("Clavier libre", "Keyboard unlocked", "Tastiera libera"), 1200);
           AudioFX::ok();
           break;
         case 5:
@@ -383,7 +378,7 @@ void QuickMenu::drawSection0(int x, int y, int w) {
     if (fw > 0) CANVAS->fillRoundRect(sx + 2, slY + 2, fw, slH - 4, 7, t.primaryContainer);
     CANVAS->drawRoundRect(sx, slY, slW, slH, 9, sel ? t.primary : t.outlineVariant);
     char lb[20];
-    snprintf(lb, sizeof(lb), i == 0 ? "LUM %d%%" : "VOL %d%%",
+    snprintf(lb, sizeof(lb), i == 0 ? L3("LUM %d%%", "BRI %d%%", "LUM %d%%") : "VOL %d%%",
              (int)((i == 0 ? SYS.s.brightness : SYS.s.volume) * 100 / 255));
     CANVAS->setFont(&fonts::Font0);
     CANVAS->setTextColor(sel ? t.primary : t.text);

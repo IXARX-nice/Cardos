@@ -163,13 +163,13 @@ private:
     stopPlayback();
     AudioFX::pianoStop();
     fs::FS* fs = STO.defaultFs();
-    if (!fs) { toast("SD requise"); AudioFX::err(); return; }
+    if (!fs) { toast(L3("SD requise", "SD required", "SD richiesta")); AudioFX::err(); return; }
 
     for (int i = 0; i < 2; i++) {
       _recBuf[i] = (int16_t*)malloc(REC_CHUNK * sizeof(int16_t));
       if (!_recBuf[i]) {
         freeRecBufs();
-        toast("RAM insuffisante");
+        toast(L3("RAM insuffisante", "Low RAM", "RAM insufficiente"));
         AudioFX::err();
         return;
       }
@@ -186,7 +186,7 @@ private:
     _recFile = fs->open(_recPath.c_str(), FILE_WRITE);
     if (!_recFile) {
       freeRecBufs();
-      toast("Erreur SD");
+      toast(L3("Erreur SD", "SD error", "Errore SD"));
       AudioFX::err();
       return;
     }
@@ -197,7 +197,7 @@ private:
       _recFile.close();
       fs->remove(_recPath.c_str());
       freeRecBufs();
-      toast("Micro ES8311 KO");
+      toast(L3("Micro ES8311 KO", "ES8311 mic failed", "Mic ES8311 KO"));
       AudioFX::err();
       return;
     }
@@ -213,7 +213,7 @@ private:
     _recording = true;
     // Lance la 1re capture async dans buffer 0
     M5Cardputer.Mic.record(_recBuf[0], REC_CHUNK, 16000);
-    toast("Enregistrement...", 900);
+    toast(L3("Enregistrement...", "Recording...", "Registrazione..."), 900);
   }
 
   void stopRecording(bool announce) {
@@ -234,9 +234,9 @@ private:
     if (_recSamples == 0) {
       fs::FS* fs = STO.defaultFs();
       if (fs && _recPath.length()) fs->remove(_recPath.c_str());
-      if (announce) toast("Enreg. vide", 1400);
+      if (announce) toast(L3("Enreg. vide", "Empty recording", "Reg. vuota"), 1400);
     } else if (announce) {
-      toast(_flatWarn ? "Alerte: signal plat!" : ("Sauve " + STO.baseName(_recPath)), 1800);
+      toast(_flatWarn ? L3("Alerte: signal plat!", "Alert: flat signal!", "Allerta: segnale piatto!") : (String(L3("Sauve ", "Saved ", "Salvato ")) + STO.baseName(_recPath)), 1800);
       AudioFX::ok();
     }
     reloadWavs();
@@ -376,18 +376,18 @@ private:
   void togglePlay() {
     if (_wav.isPlaying()) {
       stopPlayback();
-      _playStatus = "Arrete";
+      _playStatus = L3("Arrete", "Stopped", "Fermo");
       return;
     }
     if (_wavs.empty()) {
-      _playStatus = "Aucun fichier .wav";
+      _playStatus = L3("Aucun fichier .wav", "No .wav file", "Nessun file .wav");
       toast(_playStatus, 1400);
       return;
     }
     String p = String(DIR_MUSIC) + "/" + _wavs[(size_t)_sel].name;
     // NE PAS appeler AudioFX::ok() apres _wav.open() (perturbe l'I2S) !
     if (_wav.open(STO.defaultFs(), p, 5)) {
-      _playStatus = (SYS.s.volume == 0) ? "Volume a 0% !" : _wavs[(size_t)_sel].name;
+      _playStatus = (SYS.s.volume == 0) ? L3("Volume a 0% !", "Volume is 0%!", "Volume a 0%!") : _wavs[(size_t)_sel].name;
     } else {
       _playStatus = _wav.lastError();
       toast(_playStatus, 1800);
@@ -397,7 +397,7 @@ private:
 
   void updatePlay(const InputState& in) {
     _wav.update();
-    if (in.pressed('r')) { reloadWavs(); toast("Liste actualisee", 900); }
+    if (in.pressed('r')) { reloadWavs(); toast(L3("Liste actualisee", "List refreshed", "Elenco aggiornato"), 900); }
     int n = (int)_wavs.size();
     if (n > 0) {
       if (in.pDown && _sel < n - 1) { _sel++; AudioFX::navTick(); }
@@ -447,7 +447,7 @@ private:
       CANVAS->setTextDatum(top_left);
       drawFooterBar(_recording ? tr(StrId::AUD_FOOTER_REC_ON) : tr(StrId::AUD_FOOTER_REC_IDLE));
     } else if (_tab == 1) {
-      static const char* const WAVE_NAMES[4] = {"Sine", "Square", "Saw", "Noise"};
+      const char* WAVE_NAMES[4] = {L3("Sinus", "Sine", "Seno"), L3("Carre", "Square", "Quadra"), L3("Scie", "Saw", "Sega"), L3("Bruit", "Noise", "Rumore")};
       CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(t.text);
       char hdr[36];
@@ -456,7 +456,7 @@ private:
       CANVAS->drawString(hdr, 8, y0 + 2);
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("-/+:Oct  H/B:Onde", scrW() - 8, y0 + 2);
+      CANVAS->drawString(L3("-/+:Oct  H/B:Onde", "-/+:Oct  U/D:Wave", "-/+:Ott  S/G:Onda"), scrW() - 8, y0 + 2);
       CANVAS->setTextDatum(top_left);
 
       static const int WHITE_SEMI[10] = {0,2,4,5,7,9,11,12,14,16};
@@ -522,7 +522,7 @@ private:
       for (size_t i = 0; i < _wavs.size(); i++) {
         labels.push_back(_wavs[i].name + "  " + STO.fmtSize(_wavs[i].size));
       }
-      if (labels.empty()) labels.push_back("(aucun .wav dans /cardos/music)");
+      if (labels.empty()) labels.push_back(L3("(aucun .wav dans /cardos/music)", "(no .wav in /cardos/music)", "(nessun .wav in /cardos/music)"));
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 24);
       if (_wav.isPlaying()) {
         progressBar(6, scrH() - 19, scrW() - 12, 4, _wav.progress(), t.primary);
@@ -536,7 +536,7 @@ private:
         drawFooterBar(info, t.ok);
       } else {
         char fb[44];
-        snprintf(fb, sizeof(fb), "ENT:Lire  < >:Vol %d%%  r:Maj", (int)(SYS.s.volume * 100 / 255));
+        snprintf(fb, sizeof(fb), L3("ENT:Lire  < >:Vol %d%%  r:Maj", "ENT:Play  < >:Vol %d%%  r:Ref", "ENT:Play  < >:Vol %d%%  r:Agg"), (int)(SYS.s.volume * 100 / 255));
         drawFooterBar(_playStatus.length() ? _playStatus.c_str() : fb,
                       _playStatus.length() ? t.amber : t.sub);
       }

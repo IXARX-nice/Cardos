@@ -5,6 +5,7 @@
 #include "core/system.h"
 #include <Preferences.h>
 #include <vector>
+#include "core/i18n.h"
 
 static uint32_t hashStr(const String& s) {
   uint32_t h = 2166136261u;
@@ -169,7 +170,7 @@ private:
       wrapText(text);
       int npc = pageCount();
       _page = min(oldPage, npc - 1);
-      toast("Police: " + String(_font == 0 ? "Petite" : _font == 1 ? "Moyenne" : "Grande"));
+      toast(String(L3("Police: ", "Font: ", "Carat: ")) + (_font == 0 ? L3("Petite", "Small", "Piccolo") : _font == 1 ? L3("Moyenne", "Medium", "Medio") : L3("Grande", "Large", "Grande")));
     }
     if (in.pressed('n')) { _night = !_night; AudioFX::click(); }
     if (in.pEsc) {
@@ -182,12 +183,12 @@ private:
   void drawList() {
     std::vector<String> labels;
     for (auto& e : _books) labels.push_back(e.name + "  " + STO.fmtSize(e.size));
-    if (labels.empty()) labels.push_back("(aucun livre — dossier /ebooks)");
+    if (labels.empty()) labels.push_back(L3("(aucun livre - /cardos/ebooks)", "(no books - /cardos/ebooks)", "(nessun libro - /cardos/ebooks)"));
     _scroll = drawMenuList(4, CONTENT_Y + 4, scrW() - 8, 13, labels, _sel, _scroll, th().primaryContainer, 14);
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(th().sub);
     CANVAS->setTextDatum(bottom_left);
-    drawFooterBar("Livres .txt/.md in /cardos/ebooks");
+    drawFooterBar(L3("Livres .txt/.md dans /cardos/ebooks", "Books .txt/.md in /cardos/ebooks", "Libri .txt/.md in /cardos/ebooks"));
     CANVAS->setTextDatum(top_left);
   }
 
@@ -217,7 +218,7 @@ private:
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_right);
     char buf[24];
-    snprintf(buf, sizeof(buf), "%d/%d  f=police n=nuit", _page + 1, pc);
+    snprintf(buf, sizeof(buf), L3("%d/%d  f=police n=nuit", "%d/%d  f=font n=night", "%d/%d  f=font n=notte"), _page + 1, pc);
     CANVAS->drawString(buf, scrW() - 8, scrH() - 9);
     CANVAS->setTextDatum(top_left);
   }

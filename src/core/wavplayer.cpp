@@ -3,6 +3,7 @@
 #include "core/system.h"
 #include <M5Cardputer.h>
 #include <string.h>
+#include "core/i18n.h"
 
 static uint16_t rle16(const uint8_t* p) {
   return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
@@ -86,22 +87,22 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
   stop();
   _err = "";
   _channel = channel;
-  if (!fs) { _err = "Stockage indispo"; return false; }
+  if (!fs) { _err = L3("Stockage indispo", "Storage unavail.", "Archivio non disp."); return false; }
   _file = fs->open(path.c_str(), "r");
   if (!_file || _file.isDirectory()) {
     if (_file) _file.close();
-    _err = "Fichier illisible";
+    _err = L3("Fichier illisible", "Unreadable file", "File illeggibile");
     return false;
   }
   if (!parseHeaderStream()) {
     _file.close();
-    _err = "WAV PCM invalide";
+    _err = L3("WAV PCM invalide", "Invalid PCM WAV", "WAV PCM non valido");
     return false;
   }
   uint32_t fsize = (uint32_t)_file.size();
   if (_info.dataOffset >= fsize) {
     _file.close();
-    _err = "WAV vide";
+    _err = L3("WAV vide", "Empty WAV", "WAV vuoto");
     return false;
   }
   uint32_t avail = fsize - _info.dataOffset;
@@ -115,7 +116,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
     if (!_buf[i]) {
       _file.close();
       releaseBuffers();
-      _err = "RAM saturee";
+      _err = L3("RAM saturee", "RAM full", "RAM piena");
       return false;
     }
   }
@@ -124,7 +125,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
     if (!_u8Tmp) {
       _file.close();
       releaseBuffers();
-      _err = "RAM saturee";
+      _err = L3("RAM saturee", "RAM full", "RAM piena");
       return false;
     }
   }
@@ -132,7 +133,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
   if (!_file.seek(_info.dataOffset)) {
     _file.close();
     releaseBuffers();
-    _err = "Seek impossible";
+    _err = L3("Seek impossible", "Seek failed", "Seek fallito");
     return false;
   }
 
@@ -140,7 +141,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
   AudioFX::ensureSpeaker();
   M5Cardputer.Speaker.stop(_channel);
   if (SYS.s.volume == 0) {
-    _err = "Volume a 0% !";
+    _err = L3("Volume a 0% !", "Volume is 0%!", "Volume a 0%!");
   }
 
   _bytesRead = 0;
@@ -153,7 +154,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
   if (_bytesRead < _info.dataSize) queueNextChunk();
   if (_bytesRead == 0) {
     stop();
-    _err = "Aucune donnee audio";
+    _err = L3("Aucune donnee audio", "No audio data", "Nessun dato audio");
     return false;
   }
   return true;

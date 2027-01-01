@@ -322,7 +322,7 @@ void setup() {
   g_appEnterAnim.openDur = 0.16f;
   g_appEnterAnim.snapOpen();
   AudioFX::bootChime();
-  toast("CardOS " CARDOS_VERSION "  G0=Menu", 1800);
+  toast(String("CardOS " CARDOS_VERSION "  ") + L3("G0=Menu", "G0=Menu", "G0=Menu"), 1800);
 }
 
 void loop() {
@@ -490,8 +490,8 @@ void loop() {
   if (g_pendingShot) {
     g_pendingShot = false;
     g_quick.snapClosed();
-    if (SYS.screenshot(*CANVAS)) toast("Capture sauvee " DIR_SHOTS, 1800);
-    else toast("Capture impossible (SD ?)", 2000);
+    if (SYS.screenshot(*CANVAS)) toast(String(L3("Capture sauvee ", "Screenshot saved ", "Screenshot salvato ")) + DIR_SHOTS, 1800);
+    else toast(L3("Capture impossible (SD ?)", "Screenshot failed (SD?)", "Screenshot fallito (SD?)"), 2000);
   }
   if (g_quick.isVisible()) g_quick.draw();
   drawToast(in.dt);
@@ -502,7 +502,7 @@ void loop() {
     if (lvl >= 0 && lvl <= 12 && !SYS.charging()) {
       g_lastLowBatBeep = millis();
       AudioFX::lowBattery();
-      toast("Batterie faible " + String(lvl) + "%", 2400);
+      toast(String(L3("Batterie faible ", "Low battery ", "Batteria scarica ")) + String(lvl) + "%", 2400);
     }
   }
   delay(8);

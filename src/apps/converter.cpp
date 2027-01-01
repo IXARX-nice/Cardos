@@ -49,7 +49,7 @@ private:
   void draw() {
     const Theme& t = th();
     clearBg();
-    static const char* const TABS[5] = {"Long", "Mass", "Temp", "Data", "Base"};
+    const char* TABS[5] = {L3("Long", "Len", "Lung"), L3("Masse", "Mass", "Massa"), "Temp", L3("Oct.", "Data", "Dati"), "Base"};
     drawTabBar(TABS, 5, _cat, CONTENT_Y + 1);
     int y = CONTENT_Y + 21;
     char b1[32], b2[32], b3[32], b4[32];
@@ -59,19 +59,19 @@ private:
       snprintf(b2, sizeof(b2), "%.4f km", _val / 1000.0);
       snprintf(b3, sizeof(b3), "%.2f ft", _val * 3.28084);
       snprintf(b4, sizeof(b4), "%.2f in", _val * 39.3701);
-      drawRow(y, "Metres", b1, t.primary);
-      drawRow(y + 18, "Kilometres", b2, t.text);
-      drawRow(y + 36, "Pieds", b3, t.secondary);
-      drawRow(y + 54, "Pouces", b4, t.tertiary);
+      drawRow(y, L3("Metres", "Meters", "Metri"), b1, t.primary);
+      drawRow(y + 18, L3("Kilometres", "Kilometers", "Chilometri"), b2, t.text);
+      drawRow(y + 36, L3("Pieds", "Feet", "Piedi"), b3, t.secondary);
+      drawRow(y + 54, L3("Pouces", "Inches", "Pollici"), b4, t.tertiary);
     } else if (_cat == 1) {
       snprintf(b1, sizeof(b1), "%.2f kg", _val);
       snprintf(b2, sizeof(b2), "%.0f g", _val * 1000.0);
       snprintf(b3, sizeof(b3), "%.2f lb", _val * 2.20462);
       snprintf(b4, sizeof(b4), "%.2f oz", _val * 35.274);
-      drawRow(y, "Kilogrammes", b1, t.primary);
-      drawRow(y + 18, "Grammes", b2, t.text);
-      drawRow(y + 36, "Livres", b3, t.secondary);
-      drawRow(y + 54, "Onces", b4, t.tertiary);
+      drawRow(y, L3("Kilogrammes", "Kilograms", "Chilogrammi"), b1, t.primary);
+      drawRow(y + 18, L3("Grammes", "Grams", "Grammi"), b2, t.text);
+      drawRow(y + 36, L3("Livres", "Pounds", "Libbre"), b3, t.secondary);
+      drawRow(y + 54, L3("Onces", "Ounces", "Once"), b4, t.tertiary);
     } else if (_cat == 2) {
       snprintf(b1, sizeof(b1), "%.1f C", _val);
       snprintf(b2, sizeof(b2), "%.1f F", _val * 9.0 / 5.0 + 32.0);
@@ -80,13 +80,13 @@ private:
       drawRow(y + 18, "Fahrenheit", b2, t.amber);
       drawRow(y + 36, "Kelvin", b3, t.secondary);
     } else if (_cat == 3) {
-      snprintf(b1, sizeof(b1), "%.0f o", _val);
-      snprintf(b2, sizeof(b2), "%.2f Ko", _val / 1024.0);
-      snprintf(b3, sizeof(b3), "%.3f Mo", _val / (1024.0 * 1024.0));
+      snprintf(b1, sizeof(b1), L3("%.0f o", "%.0f B", "%.0f B"), _val);
+      snprintf(b2, sizeof(b2), L3("%.2f Ko", "%.2f KB", "%.2f KB"), _val / 1024.0);
+      snprintf(b3, sizeof(b3), L3("%.3f Mo", "%.3f MB", "%.3f MB"), _val / (1024.0 * 1024.0));
       snprintf(b4, sizeof(b4), "%.0f bits", _val * 8.0);
-      drawRow(y, "Octets", b1, t.primary);
-      drawRow(y + 18, "Kilooctets", b2, t.text);
-      drawRow(y + 36, "Megaoctets", b3, t.secondary);
+      drawRow(y, L3("Octets", "Bytes", "Byte"), b1, t.primary);
+      drawRow(y + 18, L3("Kilooctets", "Kilobytes", "Kilobyte"), b2, t.text);
+      drawRow(y + 36, L3("Megaoctets", "Megabytes", "Megabyte"), b3, t.secondary);
       drawRow(y + 54, "Bits", b4, t.tertiary);
     } else {
       unsigned int v = (unsigned int)(_val < 0 ? 0 : _val);

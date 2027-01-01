@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "core/i18n.h"
 
 namespace CardScript {
 
@@ -241,11 +242,11 @@ bool Engine::compile(const std::string& source) {
         std::string rest = trim(s.substr(3));
         if (endsWithWord(rest, "do")) rest = trim(rest.substr(0, rest.size() - 2));
         int eq = findTopAssign(rest);
-        if (eq <= 0) { fail(lineNo, "Syntaxe for invalide"); return false; }
+        if (eq <= 0) { fail(lineNo, L3("Syntaxe for invalide", "Invalid for syntax", "Sintassi for non valida")); return false; }
         st.kind = Stmt::FOR;
         st.name = trim(rest.substr(0, eq));
         auto parts = splitTopComma(rest.substr(eq + 1));
-        if (parts.size() < 2) { fail(lineNo, "for attend debut, fin"); return false; }
+        if (parts.size() < 2) { fail(lineNo, L3("for attend debut, fin", "for needs start, end", "for richiede inizio, fine")); return false; }
         st.expr1 = parts[0];
         st.expr2 = parts[1];
         st.expr3 = (parts.size() >= 3) ? parts[2] : "1";
@@ -254,7 +255,7 @@ bool Engine::compile(const std::string& source) {
         size_t lp = rest.find('(');
         size_t rp = rest.rfind(')');
         if (lp == std::string::npos || rp == std::string::npos || rp < lp) {
-          fail(lineNo, "Syntaxe function invalide");
+          fail(lineNo, L3("Syntaxe function invalide", "Invalid function syntax", "Sintassi function non valida"));
           return false;
         }
         st.kind = Stmt::FUNC;
@@ -298,7 +299,7 @@ bool Engine::compile(const std::string& source) {
       if (k == Stmt::IF) branchChain.push_back(i);
     } else if (k == Stmt::ELSEIF || k == Stmt::ELSE) {
       if (stack.empty() || (_stmts[stack.back()].kind != Stmt::IF)) {
-        fail(_stmts[i].line, "else/elseif sans if");
+        fail(_stmts[i].line, L3("else/elseif sans if", "else/elseif without if", "else/elseif senza if"));
         return false;
       }
       if (!branchChain.empty()) {
@@ -307,7 +308,7 @@ bool Engine::compile(const std::string& source) {
       }
     } else if (k == Stmt::END) {
       if (stack.empty()) {
-        fail(_stmts[i].line, "end inattendu");
+        fail(_stmts[i].line, L3("end inattendu", "Unexpected end", "end inatteso"));
         return false;
       }
       int openIdx = stack.back();
@@ -335,7 +336,7 @@ bool Engine::compile(const std::string& source) {
     }
   }
   if (!stack.empty()) {
-    fail(_stmts[stack.back()].line, "Bloc non ferme (end manquant)");
+    fail(_stmts[stack.back()].line, L3("Bloc non ferme (end manquant)", "Unclosed block (missing end)", "Blocco aperto (end mancante)"));
     return false;
   }
   return true;
@@ -375,7 +376,7 @@ bool Engine::execRange(int start, int end) {
   for (int i = start; i < end; ) {
     if (_hasError || _breaking || _returning) return !_hasError;
     if (++_ops > _opLimit) {
-      fail(_stmts[i].line, "Watchdog: boucle trop longue");
+      fail(_stmts[i].line, L3("Watchdog: boucle trop longue", "Watchdog: loop too long", "Watchdog: ciclo troppo lungo"));
       return false;
     }
     const Stmt& st = _stmts[i];
@@ -400,7 +401,7 @@ bool Engine::execRange(int start, int end) {
             arr.list[(size_t)idx] = val;
             setVar(st.name, arr);
           } else {
-            fail(st.line, "Index hors limites");
+            fail(st.line, L3("Index hors limites", "Index out of bounds", "Indice fuori limiti"));
           }
         }
         i++;
@@ -440,7 +441,7 @@ bool Engine::execRange(int start, int end) {
       }
       case Stmt::WHILE: {
         while (!_hasError) {
-          if (++_ops > _opLimit) { fail(st.line, "Watchdog: boucle while"); return false; }
+          if (++_ops > _opLimit) { fail(st.line, L3("Watchdog: boucle while", "Watchdog: while loop", "Watchdog: ciclo while")); return false; }
           Value cv = evalExpr(st.expr1, st.line);
           if (_hasError || !cv.truthy()) break;
           execRange(i + 1, st.jumpEnd);
@@ -454,9 +455,9 @@ bool Engine::execRange(int start, int end) {
         double a = evalExpr(st.expr1, st.line).asNum();
         double b = evalExpr(st.expr2, st.line).asNum();
         double step = evalExpr(st.expr3, st.line).asNum();
-        if (step == 0.0) { fail(st.line, "Pas for = 0"); return false; }
+        if (step == 0.0) { fail(st.line, L3("Pas for = 0", "for step = 0", "Passo for = 0")); return false; }
         for (double v = a; (step > 0) ? (v <= b) : (v >= b); v += step) {
-          if (++_ops > _opLimit) { fail(st.line, "Watchdog: boucle for"); return false; }
+          if (++_ops > _opLimit) { fail(st.line, L3("Watchdog: boucle for", "Watchdog: for loop", "Watchdog: ciclo for")); return false; }
           setVar(st.name, Value::makeNum(v));
           execRange(i + 1, st.jumpEnd);
           if (_hasError) return false;
@@ -593,7 +594,7 @@ Value Engine::evalExpr(const std::string& expr, int line) {
   Value v = p.parseOr();
   p.skip();
   if (p.i < expr.size() && !_hasError) {
-    fail(line, "Expression invalide");
+    fail(line, L3("Expression invalide", "Invalid expression", "Espressione non valida"));
   }
   return v;
 }
@@ -701,7 +702,7 @@ Value Engine::callFunc(const std::string& name, const std::vector<Value>& args, 
   // Fonctions utilisateur
   auto uf = _funcs.find(name);
   if (uf != _funcs.end()) {
-    if (_callDepth >= 16) { fail(line, "Recursion trop profonde"); return Value::makeNil(); }
+    if (_callDepth >= 16) { fail(line, L3("Recursion trop profonde", "Recursion too deep", "Ricorsione troppo profonda")); return Value::makeNil(); }
     _callDepth++;
     Scope sc;
     for (size_t i = 0; i < uf->second.params.size(); i++) {
@@ -851,7 +852,7 @@ Value Engine::callFunc(const std::string& name, const std::vector<Value>& args, 
   if (name == "wifi_ok") return Value::makeBool(_host->wifiOk());
   if (name == "http_get") return Value::makeStr(_host->httpGet(argStr(args, 0)));
 
-  fail(line, "Fonction inconnue: " + name);
+  fail(line, std::string(L3("Fonction inconnue: ", "Unknown function: ", "Funzione sconosciuta: ")) + name);
   return Value::makeNil();
 }
 

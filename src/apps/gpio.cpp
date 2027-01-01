@@ -4,6 +4,7 @@
 #include "core/system.h"
 #include "config.h"
 #include <vector>
+#include "core/i18n.h"
 
 // Moniteur hardware : scan I2C du port Grove (G1/G2), lectures analogiques en
 // direct (oscilloscope), PWM sur G2, terminal UART sur le bus EXT (G13/G15).
@@ -57,7 +58,7 @@ private:
     for (uint8_t a = 0x03; a < 0x78; a++) {
       if (M5Cardputer.Ex_I2C.scanID(a, 100000)) _i2cAddrs.push_back(a);
     }
-    toast(String(_i2cAddrs.size()) + " peripherique(s) I2C");
+    toast(String(_i2cAddrs.size()) + L3(" peripherique(s) I2C", " I2C device(s)", " disp. I2C"));
   }
 
   void sampleAnalog() {
@@ -107,7 +108,7 @@ private:
       CANVAS->setTextColor(t.text);
       int x = 8, y = y0 + 14;
       char buf[8];
-      if (_i2cAddrs.empty()) CANVAS->drawString("(aucun peripherique detecte)", 8, y);
+      if (_i2cAddrs.empty()) CANVAS->drawString(L3("(aucun peripherique detecte)", "(no device detected)", "(nessun disp. rilevato)"), 8, y);
       for (uint8_t a : _i2cAddrs) {
         snprintf(buf, sizeof(buf), "0x%02X", a);
         CANVAS->fillRoundRect(x, y, 42, 14, 5, t.surface);
@@ -127,9 +128,9 @@ private:
       char buf[64];
       snprintf(buf, sizeof(buf), "G1 (SCL) analog: %d  %.2f V", raw, v);
       CANVAS->drawString(buf, 8, y0);
-      snprintf(buf, sizeof(buf), "G2 (SDA) digital: %s", dig ? "HAUT" : "BAS");
+      snprintf(buf, sizeof(buf), "G2 (SDA) digital: %s", dig ? L3("HAUT", "HIGH", "ALTO") : L3("BAS", "LOW", "BASSO"));
       CANVAS->drawString(buf, 8, y0 + 12);
-      snprintf(buf, sizeof(buf), "Batterie: %d mV (ADC G10)", SYS.batteryVoltageMv());
+      snprintf(buf, sizeof(buf), L3("Batterie: %d mV (ADC G10)", "Battery: %d mV (ADC G10)", "Batteria: %d mV (ADC G10)"), SYS.batteryVoltageMv());
       CANVAS->drawString(buf, 8, y0 + 24);
       // Oscilloscope
       int gy = y0 + 42, gh = 42;
@@ -142,11 +143,11 @@ private:
         CANVAS->drawLine(12 + (i * (scrW() - 24)) / 79, y1, 12 + ((i + 1) * (scrW() - 24)) / 79, y2, t.primary);
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("0-3.3 V sur G1  Tab:Onglet");
+      drawFooterBar(L3("0-3.3 V sur G1  Tab:Onglet", "0-3.3 V on G1  Tab:Tab", "0-3.3 V su G1  Tab:Sch."));
     } else if (_tab == 2) {
       CANVAS->setTextColor(t.text);
       char buf[48];
-      snprintf(buf, sizeof(buf), "PWM sur G2 (SDA): %d / 255 (%.0f%%)", _duty, _duty * 100 / 255.f);
+      snprintf(buf, sizeof(buf), L3("PWM sur G2 (SDA): %d / 255 (%.0f%%)", "PWM on G2 (SDA): %d / 255 (%.0f%%)", "PWM su G2 (SDA): %d / 255 (%.0f%%)"), _duty, _duty * 100 / 255.f);
       CANVAS->drawString(buf, 8, y0 + 4);
       progressBar(12, y0 + 22, scrW() - 24, 10, _duty / 255.f, t.accent);
       // Apercu : barre de LED simulee
@@ -156,7 +157,7 @@ private:
         CANVAS->fillCircle(20 + i * 18, y0 + 52, 6, c);
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("< >:+/-1  H/B:+/-16  Shift:x8");
+      drawFooterBar(L3("< >:+/-1  H/B:+/-16  Shift:x8", "< >:+/-1  U/D:+/-16  Shift:x8", "< >:+/-1  S/G:+/-16  Shift:x8"));
     } else {
       CANVAS->setTextColor(t.accent);
       CANVAS->setFont(&fonts::Font0); CANVAS->drawString("UART G13/G15 115200 RX:" + String(_rxCount), 8, y0);
@@ -182,7 +183,7 @@ private:
         CANVAS->drawString(l, 8, y);
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("Clavier:TX  Del:Eff  Esc:Onglet");
+      drawFooterBar(L3("Clavier:TX  Del:Eff  Esc:Onglet", "Keys:TX  Del:Clr  Esc:Tab", "Tasti:TX  Del:Pul  Esc:Sch."));
     }
     CANVAS->setTextDatum(top_left);
   }

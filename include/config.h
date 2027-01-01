@@ -2,7 +2,7 @@
 
 // CardOS ADV — constantes materiel M5Stack Cardputer ADV (K132-Adv, Stamp-S3A)
 
-#define CARDOS_VERSION "1.6.0"
+#define CARDOS_VERSION "1.6.1"
 #define CARDOS_API_VERSION 1
 #define CARDOS_NAME "CardOS ADV"
 

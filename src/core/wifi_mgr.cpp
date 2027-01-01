@@ -1,4 +1,5 @@
 #include "core/wifi_mgr.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/system.h"
 #include "core/ui.h"
@@ -140,7 +141,7 @@ bool WifiManager::startScan() {
   WiFi.scanDelete();
   int res = WiFi.scanNetworks(true, false);
   if (res == WIFI_SCAN_FAILED) {
-    _lastErr = "Scan impossible";
+    _lastErr = L3("Scan impossible", "Scan failed", "Scan fallito");
     _state = WifiState::Error;
     return false;
   }
@@ -229,12 +230,12 @@ void WifiManager::updateState() {
 
 String WifiManager::statusLabel() const {
   switch (_state) {
-    case WifiState::Off:        return "Desactive";
-    case WifiState::Idle:       return "Pret";
-    case WifiState::Scanning:   return "Scan...";
-    case WifiState::Connecting: return "Connexion...";
+    case WifiState::Off:        return L3("Desactive", "Disabled", "Disattivato");
+    case WifiState::Idle:       return L3("Pret", "Ready", "Pronto");
+    case WifiState::Scanning:   return L3("Scan...", "Scanning...", "Scansione...");
+    case WifiState::Connecting: return L3("Connexion...", "Connecting...", "Connessione...");
     case WifiState::Connected:  return _activeSsid.length() ? _activeSsid : WiFi.SSID();
-    case WifiState::Error:      return _lastErr.length() ? _lastErr : "Erreur";
+    case WifiState::Error:      return _lastErr.length() ? _lastErr : L3("Erreur", "Error", "Errore");
   }
   return "?";
 }
@@ -290,7 +291,7 @@ void WifiManager::tick() {
       updateState();
     } else if (millis() - _scanStartMs > 12000) {
       cancelScan();
-      _lastErr = "Timeout scan";
+      _lastErr = L3("Timeout scan", "Scan timeout", "Timeout scan");
       _state = WifiState::Error;
     }
   }
@@ -315,7 +316,7 @@ void WifiManager::tick() {
     } else if (st == WL_CONNECT_FAILED || st == WL_NO_SSID_AVAIL ||
                millis() - _connectStartMs > 12000) {
       _connecting = false;
-      _lastErr = (st == WL_NO_SSID_AVAIL) ? "Reseau introuvable" : "Echec connexion";
+      _lastErr = (st == WL_NO_SSID_AVAIL) ? L3("Reseau introuvable", "Network not found", "Rete non trovata") : L3("Echec connexion", "Connect failed", "Connessione fallita");
       _state = WifiState::Error;
       scheduleRetry();
     }

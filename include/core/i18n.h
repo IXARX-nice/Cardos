@@ -215,3 +215,8 @@ inline const char* tr(StrId id) { return trFor(g_osLang, id); }
 const char* langCode(Lang l);
 const char* langName(Lang l);
 const char* appDisplayName(const char* appId, const char* fallback);
+
+// Selection directe zero-allocation FR / EN / IT pour libelles specifiques d'apps
+inline const char* L3(const char* fr, const char* en, const char* it) {
+  return (g_osLang == Lang::EN) ? en : ((g_osLang == Lang::IT) ? it : fr);
+}

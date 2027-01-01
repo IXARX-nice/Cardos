@@ -26,6 +26,10 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
 | 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
 
+## 🆕 Nouveautés v1.6.1
+- **Traduction intégrale 100 % FR / EN / IT** : audit complet de tout le code source (`core/`, `ui/` et les 25 apps natives + jeux + écosystème `.capp` + portail captif + descriptions dans `Apps` + modèles `Studio`). Ajout du helper zéro-allocation `L3(fr, en, it)` pour traduire dynamiquement tous les messages, toasts, onglets, boîtes de dialogue, menus contextuels et erreurs en temps réel.
+- **Compatibilité police ASCII garantie** : nettoyage des tirets cadratins (`—`) et caractères accentués hors ASCII dans les chaînes affichées par `Font0`/`Font2`.
+
 ## 🆕 Nouveautés v1.6.0
 - **Logos vectoriels Material You** : chaque application native (25 apps) dispose désormais de sa propre icône vectorielle géométrique épurée dans le launcher (plus une icône modulaire dédiée pour les paquets `.capp`).
 - **Multilingue complet (Français / English / Italiano)** : moteur `i18n` statique zéro-allocation traduisant tout l'OS, **sélecteur de langue au premier démarrage** avec drapeaux vectoriels, et changement instantané dans **Paramètres → Langue**.

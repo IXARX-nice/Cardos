@@ -50,7 +50,7 @@ static void storeWorkerTask(void* /*arg*/) {
   bool ok = false;
 
   if (WiFi.status() != WL_CONNECTED) {
-    g_st.err = "Wi-Fi non connecte";
+    g_st.err = L3("Wi-Fi non connecte", "Wi-Fi disconnected", "Wi-Fi disconnesso");
   } else {
     HTTPClient http;
     WiFiClientSecure sec;
@@ -64,7 +64,7 @@ static void storeWorkerTask(void* /*arg*/) {
     } else if (url.startsWith("http://")) {
       began = http.begin(plain, url);
     } else {
-      g_st.err = "URL invalide";
+      g_st.err = L3("URL invalide", "Invalid URL", "URL non valido");
     }
     if (began) {
       int code = http.GET();
@@ -72,7 +72,7 @@ static void storeWorkerTask(void* /*arg*/) {
         if (mode == 0) {
           String body = http.getString();
           if (body.length() > 32768) {
-            g_st.err = "Catalogue trop volumineux";
+            g_st.err = L3("Catalogue trop volumineux", "Catalog too large", "Catalogo troppo grande");
           } else {
             g_st.payload = body;
             ok = true;
@@ -80,7 +80,7 @@ static void storeWorkerTask(void* /*arg*/) {
         } else {
           // Streaming download vers .capp.part puis rename
           if (!STO.sdOk) {
-            g_st.err = "Carte SD absente";
+            g_st.err = L3("Carte SD absente", "SD card missing", "Scheda SD assente");
           } else {
             int tot = http.getSize();
             if (tot > 0) g_st.bytesTot = (uint32_t)tot;
@@ -88,7 +88,7 @@ static void storeWorkerTask(void* /*arg*/) {
             STO.ensureParentDirs(&SD, part);
             File f = SD.open(part.c_str(), "w");
             if (!f) {
-              g_st.err = "Echec ouverture SD";
+              g_st.err = L3("Echec ouverture SD", "SD open failed", "Apertura SD fallita");
             } else {
               WiFiClient* stream = http.getStreamPtr();
               uint8_t buf[512];
@@ -105,7 +105,7 @@ static void storeWorkerTask(void* /*arg*/) {
                     total += (uint32_t)rd;
                     g_st.bytesGot = total;
                     lastRx = millis();
-                    if (total > 131072) { g_st.err = "Paquet > 128 Ko"; break; }
+                    if (total > 131072) { g_st.err = L3("Paquet > 128 Ko", "Package > 128 KB", "Pacchetto > 128 KB"); break; }
                   }
                 } else {
                   if (millis() - lastRx > 6000) break;
@@ -115,11 +115,11 @@ static void storeWorkerTask(void* /*arg*/) {
               f.close();
               if (g_st.cancel || g_st.err.length() > 0 || total == 0) {
                 SD.remove(part.c_str());
-                if (g_st.err.length() == 0 && !g_st.cancel) g_st.err = "Telechargement vide";
+                if (g_st.err.length() == 0 && !g_st.cancel) g_st.err = L3("Telechargement vide", "Empty download", "Download vuoto");
               } else {
                 if (SD.exists(dest.c_str())) SD.remove(dest.c_str());
                 if (SD.rename(part.c_str(), dest.c_str())) ok = true;
-                else g_st.err = "Rename final echoue";
+                else g_st.err = L3("Rename final echoue", "Final rename failed", "Rinomina finale fallita");
               }
             }
           }
@@ -129,7 +129,7 @@ static void storeWorkerTask(void* /*arg*/) {
       }
       http.end();
     } else if (g_st.err.length() == 0) {
-      g_st.err = "Connexion impossible";
+      g_st.err = L3("Connexion impossible", "Connection failed", "Connessione fallita");
     }
   }
   g_st.ok = ok;
@@ -173,7 +173,7 @@ public:
             _err = "";
             applyFilter();
           } else {
-            _err = "Catalogue JSON invalide";
+            _err = L3("Catalogue JSON invalide", "Invalid catalog JSON", "JSON catalogo invalido");
           }
           g_st.payload = "";
         } else {
@@ -181,8 +181,8 @@ public:
         }
       } else {
         if (g_st.ok) {
-          _dlMsg = "Telecharge -> /cardos/download/";
-          toast("Pret dans App Installer !", 2000);
+          _dlMsg = L3("Telecharge -> /cardos/download/", "Downloaded -> /cardos/download/", "Scaricato -> /cardos/download/");
+          toast(L3("Pret dans App Installer !", "Ready in App Installer!", "Pronto in App Installer!"), 2000);
           AudioFX::notify();
         } else {
           _err = g_st.err;
@@ -219,7 +219,7 @@ private:
   void startCatalogFetch() {
     if (g_st.running) return;
     if (WiFi.status() != WL_CONNECTED) {
-      _err = "Connectez le Wi-Fi d'abord";
+      _err = L3("Connectez le Wi-Fi d'abord", "Connect Wi-Fi first", "Connetti prima il Wi-Fi");
       return;
     }
     _err = "";
@@ -236,7 +236,7 @@ private:
 
   void startDownload(int catIdx) {
     if (g_st.running || catIdx < 0 || catIdx >= (int)_catalog.size()) return;
-    if (!STO.sdOk) { toast("Carte SD requise", 1600); AudioFX::err(); return; }
+    if (!STO.sdOk) { toast(L3("Carte SD requise", "SD card required", "Scheda SD richiesta"), 1600); AudioFX::err(); return; }
     const auto& e = _catalog[(size_t)catIdx];
     _err = "";
     _dlMsg = "";
@@ -269,7 +269,7 @@ private:
   void draw() {
     const Theme& t = th();
     clearBg();
-    static const char* const TABS[4] = {"Tous", "Outils", "Jeux", "Maj"};
+    const char* TABS[4] = {L3("Tous", "All", "Tutti"), L3("Outils", "Tools", "Strum."), L3("Jeux", "Games", "Giochi"), L3("Maj", "Upd", "Agg")};
     drawTabBar(TABS, 4, _tab, CONTENT_Y + 1);
 
     if (g_st.running) {
@@ -279,7 +279,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextDatum(middle_center);
       CANVAS->setTextColor(t.text);
-      CANVAS->drawString(g_st.mode == 0 ? "Chargement catalogue..." : "Telechargement .capp...",
+      CANVAS->drawString(g_st.mode == 0 ? L3("Chargement catalogue...", "Loading catalog...", "Caricamento catalogo...") : L3("Telechargement .capp...", "Downloading .capp...", "Scaricamento .capp..."),
                          cx, cy + 24);
       if (g_st.mode == 1) {
         float frac = (g_st.bytesTot > 0) ? ((float)g_st.bytesGot / (float)g_st.bytesTot) : 0.35f;
@@ -297,7 +297,7 @@ private:
       CANVAS->setTextColor(t.amber);
       CANVAS->drawString(_err.c_str(), scrW() / 2, CONTENT_Y + 48);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("r = Reessayer  Tab = Filtrer", scrW() / 2, CONTENT_Y + 66);
+      CANVAS->drawString(L3("r = Reessayer  Tab = Filtrer", "r = Retry  Tab = Filter", "r = Riprova  Tab = Filtra"), scrW() / 2, CONTENT_Y + 66);
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -343,7 +343,7 @@ private:
       if (cur.length() > 0 && cur == String(e.version.c_str()))
         drawBadge(scrW() - 36, y + 3, "OK", t.ok, contrastOn(t.ok));
       else if (cur.length() > 0)
-        drawBadge(scrW() - 40, y + 3, "MAJ", t.amber, contrastOn(t.amber));
+        drawBadge(scrW() - 40, y + 3, L3("MAJ", "UPD", "AGG"), t.amber, contrastOn(t.amber));
       else {
         char vbuf[16];
         snprintf(vbuf, sizeof(vbuf), "v%s", e.version.c_str());

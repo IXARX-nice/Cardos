@@ -2,6 +2,7 @@
 #include "core/storage.h"
 #include "config.h"
 #include <SD.h>
+#include "core/i18n.h"
 
 namespace CappFS {
 
@@ -37,7 +38,7 @@ bool readManifest(fs::FS* fs, const String& cappPath,
   outErr = "";
   std::vector<uint8_t> zip;
   if (!readFileBytes(fs, cappPath, zip, 131072)) {
-    outErr = "Paquet illisible (>128 Ko ?)";
+    outErr = L3("Paquet illisible (>128 Ko ?)", "Unreadable package (>128 KB?)", "Pacchetto illeggibile (>128 KB?)");
     return false;
   }
   std::vector<CardApp::ZipEntryData> entries;
@@ -49,23 +50,23 @@ bool readManifest(fs::FS* fs, const String& cappPath,
   for (auto& e : entries) {
     if (e.name == "manifest.json") {
       if (!CardApp::parseManifestJson((const char*)e.bytes.data(), e.bytes.size(), out)) {
-        outErr = "manifest.json invalide";
+        outErr = L3("manifest.json invalide", "Invalid manifest.json", "manifest.json non valido");
         return false;
       }
       return true;
     }
   }
-  outErr = "manifest.json absent";
+  outErr = L3("manifest.json absent", "Missing manifest.json", "manifest.json mancante");
   return false;
 }
 
 bool installPackage(fs::FS* fs, const String& cappPath,
                     CardApp::AppManifest& outManifest, String& outErr) {
   outErr = "";
-  if (!fs) { outErr = "Carte SD absente"; return false; }
+  if (!fs) { outErr = L3("Carte SD absente", "SD card missing", "Scheda SD assente"); return false; }
   std::vector<uint8_t> zip;
   if (!readFileBytes(fs, cappPath, zip, 131072)) {
-    outErr = "Paquet illisible (>128 Ko ?)";
+    outErr = L3("Paquet illisible (>128 Ko ?)", "Unreadable package (>128 KB?)", "Pacchetto illeggibile (>128 KB?)");
     return false;
   }
   std::vector<CardApp::ZipEntryData> entries;
@@ -84,10 +85,10 @@ bool installPackage(fs::FS* fs, const String& cappPath,
       break;
     }
   }
-  if (!hasManifest) { outErr = "manifest.json invalide/absent"; return false; }
-  if (outManifest.type != "script") { outErr = "Seules les apps script sont installables"; return false; }
+  if (!hasManifest) { outErr = L3("manifest.json invalide/absent", "Invalid/missing manifest.json", "manifest.json invalido/mancante"); return false; }
+  if (outManifest.type != "script") { outErr = L3("Seules les apps script sont installables", "Only script apps can be installed", "Solo app script installabili"); return false; }
   if (outManifest.apiVersion > CARDOS_API_VERSION) {
-    outErr = "API CardOS trop ancienne";
+    outErr = L3("API CardOS trop ancienne", "CardOS API too old", "API CardOS troppo vecchia");
     return false;
   }
 
@@ -96,7 +97,7 @@ bool installPackage(fs::FS* fs, const String& cappPath,
   for (auto& e : entries) {
     if (e.name == outManifest.entry) { hasEntry = true; break; }
   }
-  if (!hasEntry) { outErr = "Script principal manquant"; return false; }
+  if (!hasEntry) { outErr = L3("Script principal manquant", "Main script missing", "Script principale mancante"); return false; }
 
   String destDir = String(DIR_APPS) + "/" + String(outManifest.id.c_str());
   // Preserve le dossier data/ si mise a jour d'une app existante
@@ -108,7 +109,7 @@ bool installPackage(fs::FS* fs, const String& cappPath,
     if (!CardApp::isSafeArchiveEntry(e.name.c_str())) continue;
     String target = destDir + "/" + String(e.name.c_str());
     if (!STO.writeBytes(fs, target, e.bytes.data(), e.bytes.size())) {
-      outErr = "Ecriture SD echouee";
+      outErr = L3("Ecriture SD echouee", "SD write failed", "Scrittura SD fallita");
       return false;
     }
   }
@@ -119,14 +120,14 @@ bool exportApp(fs::FS* fs, const String& appId, String& outPath, String& outErr)
   outErr = "";
   outPath = "";
   if (!fs || !CardApp::isSafeAppId(appId.c_str())) {
-    outErr = "ID app invalide";
+    outErr = L3("ID app invalide", "Invalid app ID", "ID app non valido");
     return false;
   }
   String appDir = String(DIR_APPS) + "/" + appId;
   String mJson = STO.readFile(fs, appDir + "/manifest.json", 4096);
   CardApp::AppManifest m;
   if (!CardApp::parseManifestJson(mJson.c_str(), mJson.length(), m)) {
-    outErr = "manifest.json illisible";
+    outErr = L3("manifest.json illisible", "Unreadable manifest.json", "manifest.json illeggibile");
     return false;
   }
 
@@ -142,16 +143,16 @@ bool exportApp(fs::FS* fs, const String& appId, String& outPath, String& outErr)
       entries.push_back(ze);
     }
   }
-  if (entries.empty()) { outErr = "Dossier app vide"; return false; }
+  if (entries.empty()) { outErr = L3("Dossier app vide", "Empty app folder", "Cartella app vuota"); return false; }
 
   std::vector<uint8_t> zip;
   if (!CardApp::packCappBuffer(entries, zip)) {
-    outErr = "Compression .capp echouee";
+    outErr = L3("Compression .capp echouee", ".capp compression failed", "Compressione .capp fallita");
     return false;
   }
   outPath = String(DIR_DOWNLOAD) + "/" + appId + "-" + String(m.version.c_str()) + ".capp";
   if (!STO.writeBytes(fs, outPath, zip.data(), zip.size())) {
-    outErr = "Impossible d'ecrire dans download";
+    outErr = L3("Impossible d'ecrire dans download", "Cannot write to download", "Scrittura in download fallita");
     return false;
   }
   return true;

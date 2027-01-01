@@ -56,7 +56,7 @@ public:
       _scannedOnce = true;
       _sel = 0;
       _scroll = 0;
-      toast(String(_devs.size()) + " appareils BLE", 1400);
+      toast(String(_devs.size()) + L3(" appareils BLE", " BLE devices", " disp. BLE"), 1400);
       AudioFX::ok();
     }
 
@@ -124,7 +124,7 @@ private:
       for (int i = 0; i < cnt; i++) {
         BLEAdvertisedDevice d = results.getDevice(i);
         Dev dev;
-        dev.name = d.getName().length() ? String(d.getName().c_str()) : String("(sans nom)");
+        dev.name = d.getName().length() ? String(d.getName().c_str()) : String(L3("(sans nom)", "(no name)", "(senza nome)"));
         dev.rssi = d.getRSSI();
         dev.addr = String(d.getAddress().toString().c_str());
         self->_scanTmp.push_back(dev);
@@ -147,7 +147,7 @@ private:
     if (ok != pdPASS) {
       _scanning = false;
       _scanTask = nullptr;
-      toast("Scan BLE indispo (RAM)");
+      toast(L3("Scan BLE indispo (RAM)", "BLE scan unavail. (RAM)", "Scan BLE non disp. (RAM)"));
       AudioFX::err();
     }
   }
@@ -205,8 +205,8 @@ private:
 
   void updateBeacon(const InputState& in) {
     if (in.pEnter) {
-      if (_advertising) { stopAdvertise(); toast("Beacon arrete"); AudioFX::back(); }
-      else { startBeacon(); toast("iBeacon actif"); AudioFX::ok(); }
+      if (_advertising) { stopAdvertise(); toast(L3("Beacon arrete", "Beacon stopped", "Beacon fermato")); AudioFX::back(); }
+      else { startBeacon(); toast(L3("iBeacon actif", "iBeacon active", "iBeacon attivo")); AudioFX::ok(); }
     }
   }
 
@@ -240,7 +240,7 @@ private:
 
   void updateHid(const InputState& in) {
     if (!_hidStarted) {
-      if (in.pEnter) { startHid(); toast("HID pret: appairez-le"); AudioFX::ok(); }
+      if (in.pEnter) { startHid(); toast(L3("HID pret: appairez-le", "HID ready: pair now", "HID pronto: abbina")); AudioFX::ok(); }
       return;
     }
     if (in.changed && _inputReport && _hidConnected) {
@@ -256,14 +256,14 @@ private:
       if (_serverCb) { delete _serverCb; _serverCb = nullptr; }
       _hid = nullptr; _inputReport = nullptr; _hidStarted = false; _hidConnected = false;
       BLEDevice::init("CardputerADV");
-      toast("HID arrete");
+      toast(L3("HID arrete", "HID stopped", "HID fermato"));
       AudioFX::back();
     }
   }
 
   void draw() {
     const Theme& t = th();
-    static const char* TABS[3] = {"Scan", "Beacon", "Clavier HID"};
+    const char* TABS[3] = {"Scan", "Beacon", L3("Clavier HID", "HID Keybd", "Tast. HID")};
     drawTabBar(TABS, 3, _mode);
     int y0 = CONTENT_Y + 21;
     if (_mode == 0) {
@@ -272,7 +272,7 @@ private:
         CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.text);
         CANVAS->setTextDatum(middle_center);
-        CANVAS->drawString("Scan BLE en cours...", scrW() / 2, 92);
+        CANVAS->drawString(L3("Scan BLE en cours...", "Scanning BLE...", "Scansione BLE..."), scrW() / 2, 92);
         char ebuf[24];
         snprintf(ebuf, sizeof(ebuf), "%us / 4s", (unsigned)min(4u, (unsigned)((millis() - _scanStartMs) / 1000)));
         CANVAS->setTextColor(t.sub);
@@ -287,8 +287,8 @@ private:
         snprintf(buf, sizeof(buf), "%s %ddBm ~%.1fm", d.name.c_str(), d.rssi, distM(d.rssi));
         labels.push_back(buf);
       }
-      if (!_scannedOnce) labels.push_back("ENT = lancer le scan");
-      else if (labels.empty()) labels.push_back("(rien — ENT pour rescanner)");
+      if (!_scannedOnce) labels.push_back(L3("ENT = lancer le scan", "ENT = start scan", "ENT = avvia scan"));
+      else if (labels.empty()) labels.push_back(L3("(rien - ENT pour rescanner)", "(none - ENT to rescan)", "(nulla - ENT riscansiona)"));
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
       drawFooterBar(tr(StrId::FTR_BLE_SCAN));
     } else if (_mode == 1) {
@@ -296,7 +296,7 @@ private:
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(_advertising ? t.primary : t.text);
       CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(_advertising ? "iBeacon ACTIF" : "Beacon arrete", scrW() / 2, 72);
+      CANVAS->drawString(_advertising ? L3("iBeacon ACTIF", "iBeacon ACTIVE", "iBeacon ATTIVO") : L3("Beacon arrete", "Beacon stopped", "Beacon fermato"), scrW() / 2, 72);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString("CardOS-Bacon  |  ENT = Start/Stop", scrW() / 2, 94);
@@ -306,17 +306,17 @@ private:
       CANVAS->setTextColor(_hidConnected ? t.ok : t.text);
       CANVAS->setTextDatum(middle_center);
       if (!_hidStarted) {
-        CANVAS->drawString("Clavier BLE HID", scrW() / 2, 58);
+        CANVAS->drawString(L3("Clavier BLE HID", "BLE HID Keyboard", "Tastiera BLE HID"), scrW() / 2, 58);
         CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
-        CANVAS->drawString("ENT = activer  puis appairez", scrW() / 2, 78);
+        CANVAS->drawString(L3("ENT = activer  puis appairez", "ENT = enable  then pair", "ENT = attiva  poi abbina"), scrW() / 2, 78);
         CANVAS->drawString("'Cardputer ADV KB'", scrW() / 2, 92);
       } else {
-        CANVAS->drawString(_hidConnected ? "HID connecte : tapez !" : "Attente appairage...", scrW() / 2, 62);
+        CANVAS->drawString(_hidConnected ? L3("HID connecte : tapez !", "HID connected: type!", "HID connesso: scrivi!") : L3("Attente appairage...", "Waiting to pair...", "Attesa abbinamento..."), scrW() / 2, 62);
         CANVAS->setFont(&fonts::Font2);
         CANVAS->setTextColor(t.sub);
-        CANVAS->drawString("Toutes touches transmises", scrW() / 2, 80);
-        CANVAS->drawString("Fn+Del = arreter HID", scrW() / 2, 95);
+        CANVAS->drawString(L3("Toutes touches transmises", "All keys forwarded", "Tutti i tasti inviati"), scrW() / 2, 80);
+        CANVAS->drawString(L3("Fn+Del = arreter HID", "Fn+Del = stop HID", "Fn+Del = ferma HID"), scrW() / 2, 95);
       }
       CANVAS->setTextDatum(top_left);
     }

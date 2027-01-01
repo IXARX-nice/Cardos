@@ -8,12 +8,12 @@
 #include <vector>
 #include <stdlib.h>
 
-// Telecommande IR universelle (TX seul sur GPIO44 — l'ADV n'a pas de recepteur :
+// Telecommande IR universelle (TX seul sur GPIO44 - l'ADV n'a pas de recepteur :
 // l'apprentissage est impossible, on importe les fichiers .ir format Flipper Zero).
 // TV-B-Gone : sous-ensemble educatif de codes POWER courants (NEC/Sony).
 class IrApp : public AppBase {
 public:
-  const char* title() const override { return "InfraRouge"; }
+  const char* title() const override { return L3("InfraRouge", "Infrared", "Infrarossi"); }
   bool wantsEsc() const override { return _mode != Mode::Blasting; }
 
   void onEnter() override {
@@ -73,11 +73,11 @@ private:
         _mode = Mode::Blasting;
         _blastIdx = 0;
         _blastNext = millis();
-        toast("TV-B-Gone en cours...");
+        toast(L3("TV-B-Gone en cours...", "TV-B-Gone running...", "TV-B-Gone in corso..."));
       } else {
         const BrandCode& b = BRANDS[_sel];
         sendCode(b.code, b.bits, b.proto);
-        toast("Envoye: " + String(b.name));
+        toast(String(L3("Envoye: ", "Sent: ", "Inviato: ")) + String(b.name));
         AudioFX::ok();
       }
     }
@@ -85,7 +85,7 @@ private:
       _mode = Mode::Blasting;
       _blastIdx = 0;
       _blastNext = millis();
-      toast("TV-B-Gone en cours...");
+      toast(L3("TV-B-Gone en cours...", "TV-B-Gone running...", "TV-B-Gone in corso..."));
     }
   }
 
@@ -95,8 +95,8 @@ private:
     if (in.pUp && _sel > 0) { _sel--; AudioFX::click(); }
     if (in.pEnter && n > 0) {
       String p = String(DIR_IR) + "/" + _files[_sel].name;
-      if (playIrFile(p)) { toast("Envoye: " + _files[_sel].name); AudioFX::ok(); }
-      else { toast("Fichier .ir illisible"); AudioFX::err(); }
+      if (playIrFile(p)) { toast(String(L3("Envoye: ", "Sent: ", "Inviato: ")) + _files[_sel].name); AudioFX::ok(); }
+      else { toast(L3("Fichier .ir illisible", "Unreadable .ir file", "File .ir illeggibile")); AudioFX::err(); }
     }
   }
 
@@ -115,7 +115,7 @@ private:
       AudioFX::click();
       if (_blastIdx >= 12) {
         _mode = Mode::Brands;
-        toast("TV-B-Gone termine");
+        toast(L3("TV-B-Gone termine", "TV-B-Gone done", "TV-B-Gone finito"));
         AudioFX::notify();
       }
     }
@@ -171,7 +171,7 @@ private:
   }
 
   void drawTabs() {
-    static const char* TABS[2] = {"Marques", "Fichiers .ir"};
+    const char* TABS[2] = {L3("Marques", "Brands", "Marche"), L3("Fichiers .ir", ".ir Files", "File .ir")};
     drawTabBar(TABS, 2, _mode == Mode::Files ? 1 : 0);
   }
 
@@ -185,15 +185,15 @@ private:
     if (_mode == Mode::Brands) {
       std::vector<String> labels;
       for (auto& b : BRANDS) labels.push_back(b.name);
-      labels.push_back("[TV-B-Gone] extinction universelle (g)");
+      labels.push_back(L3("[TV-B-Gone] extinction univ. (g)", "[TV-B-Gone] power blast (g)", "[TV-B-Gone] spegni TV (g)"));
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
       drawFooterBar(tr(StrId::FTR_IR_TX));
     } else if (_mode == Mode::Files) {
       std::vector<String> labels;
       for (auto& f : _files) labels.push_back(f.name);
-      if (labels.empty()) labels.push_back("(aucun .ir dans " DIR_IR ")");
+      if (labels.empty()) labels.push_back(L3("(aucun .ir dans " DIR_IR ")", "(no .ir in " DIR_IR ")", "(nessun .ir in " DIR_IR ")"));
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
-      drawFooterBar("Fichiers .ir dans /cardos/ir");
+      drawFooterBar(L3("Fichiers .ir dans /cardos/ir", ".ir files in /cardos/ir", "File .ir in /cardos/ir"));
     } else {
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.text);
@@ -201,8 +201,8 @@ private:
       CANVAS->drawString("TV-B-Gone...", scrW() / 2, 55);
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(String(_blastIdx) + " / 12 codes POWER", scrW() / 2, 72);
-      CANVAS->drawString("Esc = interrompre", scrW() / 2, 86);
+      CANVAS->drawString(String(_blastIdx) + L3(" / 12 codes POWER", " / 12 POWER codes", " / 12 codici POWER"), scrW() / 2, 72);
+      CANVAS->drawString(L3("Esc = interrompre", "Esc = cancel", "Esc = annulla"), scrW() / 2, 86);
       CANVAS->setTextDatum(top_left);
       progressBar(30, 96, scrW() - 60, 8, _blastIdx / 12.f, t.accent);
     }
@@ -213,14 +213,14 @@ private:
 IRsend* IrApp::_ir = nullptr;
 
 const IrApp::BrandCode IrApp::BRANDS[8] = {
-  {"Samsung — Power",        0xE0E0E040ULL, 32, 0},
-  {"LG — Power",             0x20DF10EFULL, 32, 0},
-  {"Sony — Power (SIRC)",    0xA90ULL,      12, 1},
-  {"NEC generique — Power",  0xFF00FF00ULL, 32, 0},
-  {"TCL — Power (NEC)",      0xFBF12DB2ULL, 32, 0},
-  {"Hisense — Power (NEC)",  0xC35420DFULL, 32, 0},
-  {"Sharp — Power (NEC)",    0x7D8C1FEALL, 32, 0},
-  {"Mitsubishi — Power",     0xC4C358A7ULL, 32, 0},
+  {"Samsung - Power",        0xE0E0E040ULL, 32, 0},
+  {"LG - Power",             0x20DF10EFULL, 32, 0},
+  {"Sony - Power (SIRC)",    0xA90ULL,      12, 1},
+  {"NEC generic - Power",  0xFF00FF00ULL, 32, 0},
+  {"TCL - Power (NEC)",      0xFBF12DB2ULL, 32, 0},
+  {"Hisense - Power (NEC)",  0xC35420DFULL, 32, 0},
+  {"Sharp - Power (NEC)",    0x7D8C1FEALL, 32, 0},
+  {"Mitsubishi - Power",     0xC4C358A7ULL, 32, 0},
 };
 
 // Sous-ensemble TV-B-Gone (verification rapide des marques les plus courantes)
