@@ -310,7 +310,7 @@ void Launcher::draw() {
     CANVAS->fillRoundRect(6, CONTENT_Y + 2, w - 42, 13, 6, t.surfaceContainerHigh);
     CANVAS->drawRoundRect(6, CONTENT_Y + 2, w - 42, 13, 6, t.primary);
     String qShow = String("> ") + _query + (((millis() / 350) % 2 == 0) ? "_" : "");
-    CANVAS->setTextColor(t.onSurface);
+    CANVAS->setTextColor(t.text);
     CANVAS->drawString(qShow.c_str(), 12, CONTENT_Y + 9);
   } else {
     CANVAS->fillRect(8, CONTENT_Y + 4, 3, 9, _reorder ? t.amber : t.primary);
