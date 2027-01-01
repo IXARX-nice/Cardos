@@ -182,7 +182,6 @@ void AppRegistry::begin() {
   registerNative("notes",         "Notes",      "N",  0xF2C94C, "outil",   "Editeur texte rapide",      createNotesApp);
   registerNative("calc",          "Calcul",     "=",  0x6EE7B7, "outil",   "Calculatrice scientifique", createCalcApp);
   registerNative("clock",         "Horloge",    "H",  0xFF8E8A, "outil",   "Heure, chrono, minuteurs",  createClockApp);
-  registerNative("wifi",          "Wi-Fi",      "W",  0x5CE0A8, "reseau",  "Scan et connexion 2.4 GHz", createWifiApp);
   registerNative("nettools",      "Reseau",     "#",  0x93C5FD, "reseau",  "Ping, DNS, infos IP",       createNetToolsApp);
   registerNative("ble",           "Bluetooth",  "B",  0x60A5FA, "reseau",  "Scan BLE et clavier HID",   createBleApp);
   registerNative("security",      "Securite",   "S",  0xFF7B72, "reseau",  "Test force mot de passe",   createPentestApp);

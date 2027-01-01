@@ -209,7 +209,7 @@ private:
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Touches: 1234 QWER ASDF ZXCV", 6, scrH() - 2);
+    drawFooterBar("1234 QWER ASDF ZXCV  ENT:Lancer");
     CANVAS->setTextDatum(top_left);
   }
 
@@ -226,7 +226,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_center);
-    CANVAS->drawString("Esc = liste des ROMs  |  1234/QWER/ASDF/ZXCV", scrW() / 2, scrH() - 3);
+    drawFooterBar("ESC:ROMs  1234/QWER/ASDF/ZXCV");
     CANVAS->setTextDatum(top_left);
   }
 };

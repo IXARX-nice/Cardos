@@ -125,21 +125,89 @@ static void drawHudScreensaver() {
   CANVAS->setTextDatum(top_left);
 }
 
+static void drawNoSdScreen(bool checking) {
+  const Theme& t = SYS.theme();
+  int w = scrW(), h = scrH();
+  CANVAS->fillScreen(t.surfaceContainerLowest);
+  cardOutlined(12, 10, w - 24, h - 20, t.surfaceContainer, t.danger, Shape::CARD);
+
+  // Icone microSD minimaliste
+  int ix = w / 2 - 11, iy = 20;
+  CANVAS->fillRoundRect(ix, iy, 22, 24, 3, t.danger);
+  CANVAS->fillTriangle(ix + 16, iy, ix + 22, iy, ix + 22, iy + 6, t.surfaceContainer);
+  CANVAS->fillRect(ix + 5, iy + 15, 2, 5, t.surfaceContainerLowest);
+  CANVAS->fillRect(ix + 9, iy + 15, 2, 5, t.surfaceContainerLowest);
+  CANVAS->fillRect(ix + 13, iy + 15, 2, 5, t.surfaceContainerLowest);
+
+  CANVAS->setFont(&fonts::FreeSansBold9pt7b);
+  CANVAS->setTextColor(t.danger);
+  CANVAS->setTextDatum(middle_center);
+  CANVAS->drawString("Carte SD non detectee", w / 2, 57);
+
+  CANVAS->setFont(&fonts::Font0);
+  CANVAS->setTextColor(t.sub);
+  CANVAS->drawString("Inserez une microSD (FAT32) pour", w / 2, 74);
+  CANVAS->drawString("charger /cardos/ et vos reglages.", w / 2, 85);
+
+  CANVAS->fillRoundRect(w / 2 - 74, 96, 148, 16, 8, checking ? t.surfaceContainerHighest : t.primary);
+  CANVAS->setTextColor(checking ? t.sub : t.onPrimary);
+  CANVAS->drawString(checking ? "Detection SD..." : "ENT / G0 : Reessayer", w / 2, 104);
+
+  CANVAS->setTextColor(t.sub);
+  CANVAS->drawString("r : Redemarrer", w / 2, 118);
+  CANVAS->setTextDatum(top_left);
+  CANVAS->pushSprite(0, 0);
+}
+
+static void waitForSdCard() {
+  if (STO.sdOk) return;
+  InputState tmp;
+  resetInputEdges();
+  drawNoSdScreen(false);
+  uint32_t lastAutoTry = millis();
+  while (!STO.sdOk) {
+    M5Cardputer.update();
+    bool g0 = M5Cardputer.BtnA.wasClicked();
+    pollInput(tmp, false, g0);
+    if (tmp.pressed('r')) {
+      SYS.reboot();
+    }
+    bool manualTry = g0 || tmp.pEnter || tmp.pSpace;
+    bool autoTry = (millis() - lastAutoTry >= 2500);
+    if (manualTry || autoTry) {
+      drawNoSdScreen(true);
+      if (STO.mountSdRetry()) {
+        AudioFX::ok();
+        break;
+      }
+      if (manualTry) AudioFX::err();
+      lastAutoTry = millis();
+      drawNoSdScreen(false);
+    }
+    delay(25);
+  }
+  resetInputEdges();
+}
+
 void setup() {
   Serial.begin(115200);
   auto cfg = M5.config();
   M5Cardputer.begin(cfg, true);
   SYS.begin();
   uiInit();
-  STO.begin();
-  SYS.rebuildTheme();
   AudioFX::init();
+  bootSplash();
+  STO.begin();
+  // Bloque au demarrage tant qu'aucune carte SD n'est detectee
+  if (!STO.sdOk) {
+    waitForSdCard();
+  }
+  SYS.rebuildTheme();
   SYS.startBootWifi();
   REGISTRY.begin();
   g_launcher = new Launcher();
   g_appEnterAnim.openDur = 0.16f;
   g_appEnterAnim.snapOpen();
-  bootSplash();
   AudioFX::bootChime();
   toast("CardOS " CARDOS_VERSION "  G0=Menu", 1800);
 }

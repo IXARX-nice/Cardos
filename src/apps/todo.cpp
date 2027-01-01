@@ -136,7 +136,7 @@ private:
       }
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("n:Nouv  ENT:Cocher  Del:Suppr", 6, scrH() - 11);
+    drawFooterBar("n:Nouv  ENT:Cocher  Del:Suppr");
   }
 };
 

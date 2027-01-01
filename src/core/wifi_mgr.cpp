@@ -52,19 +52,21 @@ void WifiManager::setEnabled(bool on) {
 
 void WifiManager::loadSaved() {
   _saved.clear();
-  fs::FS* fs = STO.defaultFs();
-  if (!fs) return;
+  if (!STO.sdOk) return;
+  fs::FS* fs = STO.fsByIndex(0);
+  if (!fs || !fs->exists(WIFI_FILE)) return;
   String raw = STO.readFile(fs, WIFI_FILE, 8192);
   int start = 0;
   while (start < (int)raw.length()) {
     int nl = raw.indexOf('\n', start);
     String line = (nl < 0) ? raw.substring(start) : raw.substring(start, nl);
-    line.trim();
+    line.replace("\r", "");
     int tab = line.indexOf('\t');
     if (tab > 0) {
       SavedNet sn;
       sn.ssid = line.substring(0, tab);
       sn.pass = line.substring(tab + 1);
+      sn.ssid.trim();
       if (sn.ssid.length() > 0) _saved.push_back(sn);
     }
     if (nl < 0) break;
@@ -72,18 +74,25 @@ void WifiManager::loadSaved() {
   }
 }
 
-void WifiManager::persistSaved() {
-  fs::FS* fs = STO.defaultFs();
-  if (!fs) return;
+bool WifiManager::persistSaved() {
+  if (!STO.sdOk) return false;
+  fs::FS* fs = STO.fsByIndex(0);
+  if (!fs) return false;
+  STO.ensureParentDirs(fs, WIFI_FILE);
   String out;
   for (size_t i = 0; i < _saved.size(); i++) {
     out += _saved[i].ssid + "\t" + _saved[i].pass + "\n";
   }
-  STO.writeFile(fs, WIFI_FILE, out);
+  File f = fs->open(WIFI_FILE, FILE_WRITE);
+  if (!f) return false;
+  size_t w = out.length() > 0 ? f.write((const uint8_t*)out.c_str(), out.length()) : 0;
+  f.flush();
+  f.close();
+  return (w == out.length());
 }
 
-void WifiManager::saveNetwork(const String& ssid, const String& pass) {
-  if (ssid.length() == 0) return;
+bool WifiManager::saveNetwork(const String& ssid, const String& pass) {
+  if (ssid.length() == 0) return false;
   // Place le reseau le plus recent en fin de liste (prioritaire)
   for (size_t i = 0; i < _saved.size(); i++) {
     if (_saved[i].ssid == ssid) {
@@ -96,7 +105,7 @@ void WifiManager::saveNetwork(const String& ssid, const String& pass) {
   sn.pass = pass;
   _saved.push_back(sn);
   if (_saved.size() > 16) _saved.erase(_saved.begin());
-  persistSaved();
+  return persistSaved();
 }
 
 bool WifiManager::forgetNetwork(const String& ssid) {

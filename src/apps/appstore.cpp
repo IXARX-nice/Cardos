@@ -354,8 +354,8 @@ private:
     }
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(_dlMsg.length() > 0 ? t.ok : t.sub);
-    if (_dlMsg.length() > 0) CANVAS->drawString(_dlMsg.c_str(), 8, scrH() - 11);
-    else CANVAS->drawString("ENT=Telecharger  Tab=Cat  r=Maj", 8, scrH() - 11);
+    if (_dlMsg.length() > 0) drawFooterBar(_dlMsg.c_str(), t.primary);
+    else drawFooterBar("ENT:Telech.  Tab:Cat  r:Maj");
   }
 };
 

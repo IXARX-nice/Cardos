@@ -13,8 +13,8 @@ static constexpr int TILE_COUNT = TILE_COLS * TILE_ROWS;
 static constexpr int TOTAL_ITEMS = TILE_START + TILE_COUNT;
 
 static const char* const TILE_LABELS[TILE_COUNT] = {
-  "Wi-Fi", "BT", "Son", "Torche", "Verrou",
-  "Capture", "Reduire", "Veille", "Reboot", "Dim"
+  "WiFi", "BT", "Son", "Torche", "Verr.",
+  "Shot", "Red.", "Veille", "Reboot", "Dim"
 };
 
 static uint8_t nextDimValue(uint8_t cur) {
@@ -368,14 +368,14 @@ QuickAction QuickMenu::update(const InputState& in) {
 
 void QuickMenu::drawSection0(int x, int y, int w) {
   const Theme& t = th();
-  int slY = y + 21;
-  int slGap = 5;
-  int slW = (w - 16 - slGap) / 2;
+  // Ligne 1 : Sliders LUM et VOL (y + 22 .. y + 40)
+  int slW = (w - 22) / 2;
   int slH = 18;
+  int slY = y + 22;
   for (int i = 0; i < 2; i++) {
-    int sx = x + 8 + i * (slW + slGap);
+    int sx = x + 8 + i * (slW + 6);
     bool sel = (_section == 0 && _sel == i);
-    float frac = (i == 0) ? (SYS.s.brightness / 255.f) : (SYS.s.volume / 255.f);
+    float frac = (i == 0 ? SYS.s.brightness : SYS.s.volume) / 255.f;
     CANVAS->fillRoundRect(sx, slY, slW, slH, 9, t.surfaceContainerHighest);
     int fw = (int)((slW - 4) * frac);
     if (fw < 8 && frac > 0.f) fw = 8;
@@ -384,25 +384,26 @@ void QuickMenu::drawSection0(int x, int y, int w) {
     char lb[20];
     snprintf(lb, sizeof(lb), i == 0 ? "LUM %d%%" : "VOL %d%%",
              (int)((i == 0 ? SYS.s.brightness : SYS.s.volume) * 100 / 255));
-    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font0);
     CANVAS->setTextColor(sel ? t.primary : t.text);
     CANVAS->setTextDatum(middle_center);
-    CANVAS->drawString(lb, sx + slW / 2, slY + slH / 2 + 1);
+    CANVAS->drawString(lb, sx + slW / 2, slY + slH / 2);
   }
   CANVAS->setTextDatum(top_left);
 
-  int gridY = slY + slH + 6;
-  int gapX = 4, gapY = 4;
+  // Ligne 2 & 3 : Grille 5x2 avec labels Font0 compacts (zero collision!)
+  // gridY = y + 44 ; row0: box y+44..y+64, lbl y+66..y+74 ; row1: box y+77..y+97, lbl y+99..y+107
+  int gridY = y + 44;
+  int gapX = 4, rowStep = 33;
   int tileW = (w - 20 - gapX * (TILE_COLS - 1)) / TILE_COLS;
-  int tileH = 31;
-  int boxH = 21;
+  int boxH = 20;
   char dimLbl[8];
   for (int r = 0; r < TILE_ROWS; r++) {
     for (int c = 0; c < TILE_COLS; c++) {
       int ti = r * TILE_COLS + c;
       int itemIdx = TILE_START + ti;
       int tx = x + 8 + c * (tileW + gapX);
-      int ty = gridY + r * (tileH + gapY);
+      int ty = gridY + r * rowStep;
       bool sel = (_section == 0 && _sel == itemIdx);
       bool on = isTileOn(ti);
       uint32_t boxBg = on ? t.primary : t.surfaceContainerHighest;
@@ -410,9 +411,10 @@ void QuickMenu::drawSection0(int x, int y, int w) {
       uint32_t fg = on ? t.onPrimary : (sel ? t.primary : t.text);
       if (ti == 8 && sel) fg = t.surfaceContainerLowest;
       uint32_t border = sel ? t.primary : (on ? t.primary : t.outlineVariant);
-      CANVAS->fillRoundRect(tx, ty, tileW, boxH, 7, boxBg);
-      CANVAS->drawRoundRect(tx, ty, tileW, boxH, 7, border);
-      if (sel) CANVAS->drawRoundRect(tx - 1, ty - 1, tileW + 2, boxH + 2, 8, t.primary);
+      CANVAS->fillRoundRect(tx, ty, tileW, boxH, 6, boxBg);
+      CANVAS->drawRoundRect(tx, ty, tileW, boxH, 6, border);
+      if (sel) CANVAS->drawRoundRect(tx - 1, ty - 1, tileW + 2, boxH + 2, 7, t.primary);
+
       int icx = tx + tileW / 2;
       int icy = ty + boxH / 2;
       if (ti == 7) {
@@ -421,64 +423,68 @@ void QuickMenu::drawSection0(int x, int y, int w) {
       } else {
         drawTileIcon(ti, icx, icy, fg);
       }
+
       const char* lbl = TILE_LABELS[ti];
       if (ti == 9) {
-        if (SYS.s.dimTimeoutSec == 0) snprintf(dimLbl, sizeof(dimLbl), "Dim:0");
+        if (SYS.s.dimTimeoutSec == 0) snprintf(dimLbl, sizeof(dimLbl), "D:0");
         else snprintf(dimLbl, sizeof(dimLbl), "D:%us", (unsigned)SYS.s.dimTimeoutSec);
         lbl = dimLbl;
       } else if (ti == 2 && SYS.s.silent) {
         lbl = "Muet";
       }
-      CANVAS->setFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(sel ? t.primary : (on ? t.text : t.sub));
       CANVAS->setTextDatum(top_center);
-      CANVAS->drawString(lbl, tx + tileW / 2, ty + boxH + 1);
+      CANVAS->drawString(lbl, tx + tileW / 2, ty + boxH + 2);
     }
   }
-  // Petit chevron discret pour indiquer le gestionnaire de taches en bas
-  CANVAS->setFont(&fonts::Font2);
+
+  // Bandeau discret en bas (y + 109 .. y + 120) — zero collision avec Row 1 !
+  CANVAS->fillRoundRect(x + 28, y + 109, w - 56, 10, 5, t.surfaceContainer);
+  CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
-  CANVAS->setTextDatum(bottom_center);
-  char hint[32];
-  snprintf(hint, sizeof(hint), "v Taches (%u) & Services", (unsigned)TASKS.totalCount());
-  CANVAS->drawString(hint, x + w / 2, y + 118);
+  CANVAS->setTextDatum(middle_center);
+  char hint[36];
+  snprintf(hint, sizeof(hint), "v Taches (%u) & Services [Tab]", (unsigned)TASKS.totalCount());
+  CANVAS->drawString(hint, x + w / 2, y + 114);
   CANVAS->setTextDatum(top_left);
 }
 
 void QuickMenu::drawSection1(int x, int y, int w) {
   const Theme& t = th();
-  int cy = y + 21;
+  int cy = y + 22;
+
   // Barre RAM libre
   uint32_t freeKb = ESP.getFreeHeap() / 1024;
   float ramFrac = 1.f - ((float)freeKb / 320.f);
   if (ramFrac < 0.05f) ramFrac = 0.05f;
   if (ramFrac > 1.f) ramFrac = 1.f;
-  progressBar(x + 8, cy + 3, w - 20, 4, ramFrac, ramFrac > 0.80f ? t.danger : t.primary);
-  cy += 11;
+  progressBar(x + 8, cy + 2, w - 20, 4, ramFrac, ramFrac > 0.80f ? t.danger : t.primary);
+  cy += 9;
 
-  // Deux chips d'action rapides : [Disposer] [Tout fermer]
+  // Deux chips d'action rapides : [Disposer] [Tout fermer] (Font0 propre!)
   int chipW = (w - 24) / 2;
   bool s0 = (_taskSel == 0);
   bool s1 = (_taskSel == 1);
-  CANVAS->fillRoundRect(x + 8, cy, chipW, 14, 7, s0 ? t.primary : t.surfaceContainerHighest);
-  CANVAS->setFont(&fonts::Font2);
+  CANVAS->fillRoundRect(x + 8, cy, chipW, 13, 6, s0 ? t.primary : t.surfaceContainerHighest);
+  CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextDatum(middle_center);
   CANVAS->setTextColor(s0 ? t.onPrimary : t.text);
   CANVAS->drawString("Disposer apps", x + 8 + chipW / 2, cy + 7);
 
-  CANVAS->fillRoundRect(x + 12 + chipW, cy, chipW, 14, 7, s1 ? t.danger : t.surfaceContainerHighest);
+  CANVAS->fillRoundRect(x + 12 + chipW, cy, chipW, 13, 6, s1 ? t.danger : t.surfaceContainerHighest);
   CANVAS->setTextColor(s1 ? t.surfaceContainerLowest : t.sub);
   CANVAS->drawString("Tout fermer", x + 12 + chipW + chipW / 2, cy + 7);
   CANVAS->setTextDatum(top_left);
-  cy += 17;
+  cy += 16;
 
   // Liste unifiee : App active + Taches BG + Services systeme
   int actCount = TASKS.hasActive() ? 1 : 0;
   const auto& bgTasks = TASKS.tasks();
   int bgCount = (int)bgTasks.size();
   int listCount = actCount + bgCount + (int)_services.size();
-  const int rowH = 14;
-  int vis = (y + 114 - cy) / rowH;
+  const int rowH = 13;
+  int vis = (y + 108 - cy) / rowH;
   if (vis < 1) vis = 1;
   int listSel = _taskSel - 2;
   if (listSel < 0) _taskScroll = 0;
@@ -494,42 +500,44 @@ void QuickMenu::drawSection1(int x, int y, int w) {
       CANVAS->fillRoundRect(x + 8, ry, w - 20, rowH - 1, 4, t.surfaceContainerHigh);
       CANVAS->drawRoundRect(x + 8, ry, w - 20, rowH - 1, 4, t.primary);
     }
-    CANVAS->setFont(&fonts::Font2);
+    CANVAS->setFont(&fonts::Font0);
     if (actCount && li == 0) {
-      CANVAS->fillRoundRect(x + 11, ry + 2, 7, 9, 2, t.ok);
+      CANVAS->fillRoundRect(x + 11, ry + 3, 6, 6, 2, t.ok);
       CANVAS->setTextColor(sel ? t.primary : t.text);
-      CANVAS->drawString(TASKS.activeApp() ? TASKS.activeApp()->title() : "App", x + 22, ry);
-      drawBadge(x + w - 48, ry + 1, "ACTIF", t.ok, contrastOn(t.ok));
+      CANVAS->drawString(TASKS.activeApp() ? TASKS.activeApp()->title() : "App", x + 21, ry + 3);
+      drawBadge(x + w - 46, ry + 1, "ACTIF", t.ok, contrastOn(t.ok));
     } else if (li < actCount + bgCount) {
       const RunningTask& rt = bgTasks[(size_t)(li - actCount)];
-      CANVAS->fillRoundRect(x + 11, ry + 2, 7, 9, 2, rt.color);
+      CANVAS->fillRoundRect(x + 11, ry + 3, 6, 6, 2, rt.color);
       char nbuf[24];
-      truncateText(rt.name.c_str(), 106, nbuf, sizeof(nbuf));
+      truncateText(rt.name.c_str(), 120, nbuf, sizeof(nbuf));
       CANVAS->setTextColor(sel ? t.primary : t.text);
-      CANVAS->drawString(nbuf, x + 22, ry);
+      CANVAS->drawString(nbuf, x + 21, ry + 3);
       char mb[16];
       snprintf(mb, sizeof(mb), "%uK", (unsigned)((rt.approxRam + 512) / 1024));
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(mb, x + w - 16, ry);
+      CANVAS->drawString(mb, x + w - 14, ry + 3);
       CANVAS->setTextDatum(top_left);
     } else {
       const BgServiceInfo& sv = _services[(size_t)(li - actCount - bgCount)];
       CANVAS->fillCircle(x + 14, ry + 6, 3, sv.active ? sv.color : t.outlineVariant);
       CANVAS->setTextColor(sel ? t.primary : (sv.active ? t.text : t.sub));
-      CANVAS->drawString(sv.name, x + 22, ry);
+      CANVAS->drawString(sv.name, x + 21, ry + 3);
       char db[20];
-      truncateText(sv.detail, 86, db, sizeof(db));
+      truncateText(sv.detail, 92, db, sizeof(db));
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(sv.active ? sv.color : t.sub);
-      CANVAS->drawString(db, x + w - 16, ry);
+      CANVAS->drawString(db, x + w - 14, ry + 3);
       CANVAS->setTextDatum(top_left);
     }
   }
-  CANVAS->setFont(&fonts::Font2);
+
+  CANVAS->fillRoundRect(x + 22, y + 109, w - 44, 10, 5, t.surfaceContainer);
+  CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
-  CANVAS->setTextDatum(bottom_center);
-  CANVAS->drawString("ENT=Ouvrir/Toggle  Del=Fermer", x + w / 2, y + 118);
+  CANVAS->setTextDatum(middle_center);
+  CANVAS->drawString("ENT:Ouvrir/Toggle  DEL:Fermer", x + w / 2, y + 114);
   CANVAS->setTextDatum(top_left);
 }
 
@@ -537,34 +545,33 @@ void QuickMenu::draw() {
   if (!_slide.isVisible()) return;
   const Theme& t = th();
   float e = _slide.eased();
-  int w = scrW() - 10, h = 122;
+  int w = scrW() - 10, h = 123;
   int x = 5;
   int yRest = 6;
   int y = (int)(-h + e * (float)(yRest + h));
-
   CANVAS->fillRoundRect(x, y, w, h, Shape::SHEET, t.surfaceContainerLow);
   CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
   CANVAS->fillRoundRect(x + (w - 30) / 2, y + 3, 30, 2, 1, t.primary);
 
-  // Header commun
+  // Header commun avec espace net entre "G0" et le titre
   CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(top_left);
   CANVAS->setTextColor(t.primary);
-  CANVAS->drawString("G0", x + 8, y + 7);
+  CANVAS->drawString("G0", x + 8, y + 6);
   CANVAS->setTextColor(t.text);
-  CANVAS->drawString(_section == 0 ? "Rapide" : "Taches", x + 26, y + 7);
-
+  CANVAS->drawString(_section == 0 ? "Rapide" : "Taches", x + 31, y + 6);
   int lvl = SYS.batteryLevel();
   if (lvl < 0) lvl = 0;
   char info[48];
   snprintf(info, sizeof(info), "BAT %d%%  RAM %uK", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
+  CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
-  CANVAS->setTextDatum(top_right);
-  CANVAS->drawString(info, x + w - 12, y + 7);
+  CANVAS->setTextDatum(middle_right);
+  CANVAS->drawString(info, x + w - 12, y + 13);
   CANVAS->setTextDatum(top_left);
 
   // Defilement vertical fluide entre Section 0 (Rapide) et Section 1 (Taches)
-  int bodyY = y + 20;
+  int bodyY = y + 21;
   int bodyH = h - 22;
   CANVAS->setClipRect(x + 2, bodyY, w - 4, bodyH);
   float off = _secSpring.value;

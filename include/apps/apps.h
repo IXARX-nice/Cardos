@@ -8,7 +8,6 @@ AppBase* createFilesApp();
 AppBase* createNotesApp();
 AppBase* createCalcApp();
 AppBase* createClockApp();
-AppBase* createWifiApp();
 AppBase* createNetToolsApp();
 AppBase* createBleApp();
 AppBase* createPentestApp();

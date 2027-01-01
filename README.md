@@ -9,7 +9,7 @@
 [![Board](https://img.shields.io/badge/M5Stack-Cardputer%20ADV-FF6B35)](https://docs.m5stack.com/en/core/Cardputer-Adv)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Launcher pixel · Menu rapide sur le bouton **G0** · **26 applications natives** + apps `.capp` · Sons synthétisés I2S
+Launcher pixel · Menu rapide sur le bouton **G0** · **25 applications natives** + apps `.capp` · Sons synthétisés I2S
 Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et le clavier 56 touches.
 
 </div>
@@ -24,7 +24,13 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | ⚡ **Menu G0** | Centre de contrôle global (appui court sur G0, depuis n'importe quelle app) : luminosité, volume, radios, torche, capture d'écran BMP, veille… |
 | 🔊 **Audio** | Effets sonores synthétisés (ES8311 + ampli 1 W), dictaphone, piano, boîte à rythmes |
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
-| 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, Wi-Fi, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
+| 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
+
+## 🆕 Nouveautés v1.5.0
+- **Menu rapide G0 & barres d'aide corrigés (`drawFooterBar`)** : plus aucun chevauchement de texte ! Labels compacts `Font0` dans G0 (5×2 tuiles + espace propre `G0  Rapide` + bandeau `Taches`) et barre d'aide opaque `12 px` standardisée sur toutes les apps.
+- **Audio & Microphone ES8311 entièrement refondus** : intégration du correctif matériel **Cardputer ADV `GPIO46` (`ASDOUT`)** (évite les échantillons plats `0xFFFF`/`0xFFF8`), double-buffer synchronisé (`isRecording()`), filtre DC, détection de saturation/flatline, délais de stabilisation ES8311 lors des bascules Speaker ↔ Mic et streaming WAV triple-buffer sans bip parasite.
+- **Wi-Fi unifié dans Paramètres** : l'application Wi-Fi autonome est retirée. Toute la gestion Wi-Fi (État, auto-boot, Scanner asynchrone, Réseaux connus) vit dans **une seule section `Wi-Fi` dans Paramètres**, réellement persistée sur la carte SD dans **`/cardos/system/wifi.txt`**.
+- **Stockage système 100 % sur carte SD** : aucun dossier `/cardos/` n'est créé dans LittleFS. Au démarrage sans carte SD FAT32, un écran bloquant **« Carte SD non détectée »** s'affiche tant qu'une carte n'est pas insérée (`ENT`/`G0` pour réessayer, `r` pour redémarrer).
 
 ## 🆕 Nouveautés v1.4.0 (Material You 3 + rival NucleoOS)
 - **True Material You (Material Design 3)** : 5 palettes tonales générées depuis la couleur seed (`accent1/2/3`, `neutral1/2`), 5 styles (`Tonal Spot`, `Vibrant`, `Expressive`, `Mono`, `Fruit Salad`) et **extraction dynamique de couleur depuis le fond d'écran BMP**.

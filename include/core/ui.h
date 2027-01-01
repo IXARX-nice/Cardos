@@ -53,6 +53,9 @@ int drawMenuListRaw(int x, int y, int w, int itemH, const char* const* items, in
 
 // Reinitialise le curseur glissant des listes lors d'un changement d'ecran
 void resetListCursorAnim();
+// Barre d'aide bas d'ecran opaque 12 px (Font0 compact, zero chevauchement)
+void drawFooterBar(const char* hint, uint32_t textColor = 0);
+
 
 // Invite de texte non-bloquant (sheet Material You avec animation d'ouverture)
 struct TextPrompt {

@@ -118,7 +118,7 @@ private:
         if (x > scrW() - 50) { x = 8; y += 18; }
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Internal: ES8311 0x18, TCA8418 0x34, BMI270 0x69", 8, scrH() - 11);
+      drawFooterBar("ES8311:18  TCA8418:34  BMI270:69");
     } else if (_tab == 1) {
       int raw = _lastAnalog;
       float v = raw * 3.3f / 4095.f;
@@ -142,7 +142,7 @@ private:
         CANVAS->drawLine(12 + (i * (scrW() - 24)) / 79, y1, 12 + ((i + 1) * (scrW() - 24)) / 79, y2, t.primary);
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("0-3.3 V sur G1", 8, scrH() - 11);
+      drawFooterBar("0-3.3 V sur G1  Tab:Onglet");
     } else if (_tab == 2) {
       CANVAS->setTextColor(t.text);
       char buf[48];
@@ -156,7 +156,7 @@ private:
         CANVAS->fillCircle(20 + i * 18, y0 + 52, 6, c);
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Gauche/Droite (=/-) Haut/Bas (+/-16) Shift=x8", 8, scrH() - 11);
+      drawFooterBar("< >:+/-1  H/B:+/-16  Shift:x8");
     } else {
       CANVAS->setTextColor(t.accent);
       CANVAS->drawString("UART EXT TX=G13 RX=G15 @115200 — " + String(_rxCount) + " octets recus", 8, y0);
@@ -182,7 +182,7 @@ private:
         CANVAS->drawString(l, 8, y);
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Frappe = emission  Del = effacer  Esc = onglets", 8, scrH() - 11);
+      drawFooterBar("Clavier:TX  Del:Eff  Esc:Onglet");
     }
     CANVAS->setTextDatum(top_left);
   }

@@ -16,6 +16,7 @@ public:
   bool sdOk = false;
   bool lfsOk = false;
   bool begin();
+  bool mountSdRetry();
   void ensureDirs();
   void ensureParentDirs(fs::FS* fs, const String& filePath);
   void migrateLegacyDirs(fs::FS* fs);

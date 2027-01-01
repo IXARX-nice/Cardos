@@ -410,7 +410,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.primary);
       CANVAS->setTextDatum(bottom_center);
-      CANVAS->drawString(STO.extOf(_viewPath) == ".bmp" ? "f:Fond d'ecran  ESC:retour" : "ESC = retour", scrW() / 2, scrH() - 3);
+      drawFooterBar(STO.extOf(_viewPath) == ".bmp" ? "f:Fond ecran  ESC:Retour" : "ESC:Retour");
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -437,7 +437,7 @@ private:
         if (y >= scrH() - 14 && lineNo > _textTop + 12) break;
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("ESC:retour  WASD/;.,/:scroll", 6, scrH() - 11);
+      drawFooterBar("ESC:Retour  Haut/Bas:Scroll");
       return;
     }
     if (_mode == Mode::Wav) {
@@ -482,7 +482,7 @@ private:
         s = (nl < 0) ? "" : s.substring(nl + 1);
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("ESC / ENT = retour", 8, scrH() - 11);
+      drawFooterBar("ESC/ENT:Retour");
       return;
     }
 
@@ -496,12 +496,7 @@ private:
     if (names.empty()) names.push_back("(dossier vide — touche m)");
     _scroll = drawMenuList(4, CONTENT_Y + 16, scrW() - 8, 13, names, _sel, _scroll,
                            t.primaryContainer, 14);
-    CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
-    CANVAS->setFont(&fonts::Font2);
-    CANVAS->setTextColor(t.sub);
-    CANVAS->setTextDatum(middle_left);
-    CANVAS->drawString("m:Actions  TAB:SD/LFS  n:Nouv", 6, scrH() - 6);
-    CANVAS->setTextDatum(top_left);
+    drawFooterBar("m:Actions  Tab:SD/LFS  n:Nouv");
   }
 };
 

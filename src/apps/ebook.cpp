@@ -187,7 +187,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(th().sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("Livres .txt/.md depuis /ebooks et /notes", 6, scrH() - 2);
+    drawFooterBar("Livres .txt/.md in /cardos/ebooks");
     CANVAS->setTextDatum(top_left);
   }
 

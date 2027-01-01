@@ -109,7 +109,7 @@ private:
     }
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("< >: +/-1  Haut/Bas: +/-10  Tab:Cat", 6, scrH() - 11);
+    drawFooterBar("< >:+/-1  H/B:+/-10  Tab:Cat");
   }
 };
 

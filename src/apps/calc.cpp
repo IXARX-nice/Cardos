@@ -223,7 +223,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextColor(t.sub);
       CANVAS->setTextDatum(bottom_left);
-      CANVAS->drawString("sin cos tan ln log sqrt ^ % ()  ENT:=", 6, scrH() - 2);
+      drawFooterBar("sin cos tan ln log sqrt ^ % () ENT:=");
       CANVAS->setTextDatum(top_left);
     } else {
       cardOutlined(6, CONTENT_Y + 22, scrW() - 12, 30, t.surfaceContainer, t.outlineVariant, Shape::CARD);
@@ -260,7 +260,7 @@ private:
         y += 12;
       }
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("0x hex  0b bin  0o oct  Haut/Bas:+/-1", 6, scrH() - 11);
+      drawFooterBar("0x hex 0b bin 0o oct  H/B:+/-1");
     }
   }
 };

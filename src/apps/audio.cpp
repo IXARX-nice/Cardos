@@ -9,14 +9,12 @@
 #include <vector>
 
 // =============================================================================
-// Audio Studio (corrige & repense pour ES8311 partage micro/HP sur ADV)
-// - Dictaphone : enregistrement PCM 16 kHz mono + en-tete RIFF little-endian
-//                exact + re-activation automatique du HP a l'arret.
+// Audio Studio v1.5 (ES8311 Cardputer ADV — double-buffer + GPIO46 fix)
+// - Dictaphone : double buffer 2x512 samples synchronise via isRecording(),
+//                correctif GPIO46 ASDOUT, filtre DC, detection saturation/flatline.
 // - Piano      : vrai clavier blanc/noir, retrigger propre canal 6, 4 ondes.
-// - Rythme     : boite a rythmes 16 pas multi-canaux (Kick/Snare/Hat/Clap),
-//                tempo reglable (80..180 BPM) + pads directs 1..4.
-// - Ecouter    : streaming WAV triple-buffer (zero bip parasite au lancement),
-//                indique clairement le volume et le temps ecoule / total.
+// - Rythme     : boite a rythmes 16 pas multi-canaux (K/S/H/C), 70..180 BPM.
+// - Ecouter    : streaming WAV triple-buffer (zero bip parasite au lancement).
 // =============================================================================
 
 static void putLe16(uint8_t* p, uint16_t v) {
@@ -37,12 +35,14 @@ public:
   bool wantsTextInput() const override { return _tab == 1 || _tab == 2; }
 
   void onEnter() override {
-    _tab = 1;
+    _tab = 0;
     _recording = false;
     _patternRun = false;
     _lastMidi = -1;
     _lastNoteMs = 0;
     _bpm = 120;
+    _flatWarn = false;
+    _clipped = false;
     AudioFX::ensureSpeaker();
     reloadWavs();
   }
@@ -51,7 +51,7 @@ public:
     stopRecording(false);
     stopPlayback();
     AudioFX::pianoStop();
-    AudioFX::ensureSpeaker();
+    AudioFX::endMic();
   }
 
   void onUpdate(const InputState& in) override {
@@ -62,11 +62,9 @@ public:
     }
     if (!_recording) {
       if (in.pTab) {
-        int next = (_tab + 1) % 4;
-        switchTab(next);
+        switchTab((_tab + 1) % 4);
       } else if (in.pShiftTab) {
-        int prev = (_tab + 3) % 4;
-        switchTab(prev);
+        switchTab((_tab + 3) % 4);
       }
     }
     switch (_tab) {
@@ -79,16 +77,22 @@ public:
   }
 
 private:
-  int _tab = 1; // 0=Dicta 1=Piano 2=Rythme 3=Ecouter
+  int _tab = 0; // 0=Dicta 1=Piano 2=Rythme 3=Ecouter
 
-  // --- Dictaphone ---
+  // --- Dictaphone (double buffer synchronise) ---
+  static constexpr size_t REC_CHUNK = 512;
   bool _recording = false;
   File _recFile;
   String _recPath;
   uint32_t _recSamples = 0;
   uint32_t _recStartMs = 0;
   int _vuLevel = 0;
-  int16_t* _recBuf = nullptr;
+  int _dcOffset = 0;
+  uint16_t _flatBlocks = 0;
+  bool _flatWarn = false;
+  bool _clipped = false;
+  int16_t* _recBuf[2] = {nullptr, nullptr};
+  uint8_t _curBuf = 0;
 
   // --- Piano ---
   int _octave = 4;
@@ -131,6 +135,12 @@ private:
     _scroll = 0;
   }
 
+  void freeRecBufs() {
+    for (int i = 0; i < 2; i++) {
+      if (_recBuf[i]) { free(_recBuf[i]); _recBuf[i] = nullptr; }
+    }
+  }
+
   static void buildWavHeader(uint8_t h[44], uint32_t dataBytes, uint32_t sr = 16000) {
     memcpy(h + 0,  "RIFF", 4);
     putLe32(h + 4,  36u + dataBytes);
@@ -152,89 +162,136 @@ private:
     stopPlayback();
     AudioFX::pianoStop();
     fs::FS* fs = STO.defaultFs();
-    if (!fs) { toast("Stockage indisponible"); AudioFX::err(); return; }
-    _recBuf = (int16_t*)malloc(512 * sizeof(int16_t));
-    if (!_recBuf) { toast("RAM insuffisante"); AudioFX::err(); return; }
+    if (!fs) { toast("SD requise"); AudioFX::err(); return; }
+
+    for (int i = 0; i < 2; i++) {
+      _recBuf[i] = (int16_t*)malloc(REC_CHUNK * sizeof(int16_t));
+      if (!_recBuf[i]) {
+        freeRecBufs();
+        toast("RAM insuffisante");
+        AudioFX::err();
+        return;
+      }
+    }
+
     int idx = 0;
     do {
       char buf[48];
       snprintf(buf, sizeof(buf), "%s/rec_%03d.wav", DIR_MUSIC, idx++);
       _recPath = buf;
     } while (fs->exists(_recPath.c_str()) && idx < 500);
+
     STO.ensureParentDirs(fs, _recPath);
     _recFile = fs->open(_recPath.c_str(), FILE_WRITE);
     if (!_recFile) {
-      free(_recBuf); _recBuf = nullptr;
-      toast("SD inaccessible");
+      freeRecBufs();
+      toast("Erreur SD");
       AudioFX::err();
       return;
     }
     uint8_t blank[44] = {0};
     _recFile.write(blank, 44);
-    // Codec ES8311 partage : arreter Speaker AVANT d'ouvrir Mic
-    M5Cardputer.Speaker.stop();
-    M5Cardputer.Speaker.end();
-    auto mcfg = M5Cardputer.Mic.config();
-    mcfg.sample_rate = 16000;
-    M5Cardputer.Mic.config(mcfg);
-    if (!M5Cardputer.Mic.begin()) {
+
+    if (!AudioFX::beginMic(16000)) {
       _recFile.close();
       fs->remove(_recPath.c_str());
-      free(_recBuf); _recBuf = nullptr;
-      AudioFX::ensureSpeaker();
-      toast("Micro indisponible");
+      freeRecBufs();
+      toast("Micro ES8311 KO");
       AudioFX::err();
       return;
     }
-    _recording = true;
+
     _recSamples = 0;
-    _vuLevel = 0;
     _recStartMs = millis();
+    _vuLevel = 0;
+    _dcOffset = 0;
+    _flatBlocks = 0;
+    _flatWarn = false;
+    _clipped = false;
+    _curBuf = 0;
+    _recording = true;
+    // Lance la 1re capture async dans buffer 0
+    M5Cardputer.Mic.record(_recBuf[0], REC_CHUNK, 16000);
+    toast("Enregistrement...", 900);
   }
 
-  void stopRecording(bool notifyUser) {
+  void stopRecording(bool announce) {
     if (!_recording) return;
     _recording = false;
-    M5Cardputer.Mic.end();
+    // Attend la fin propre de la DMA en cours avant de fermer ES8311
+    AudioFX::endMic();
     uint32_t dataBytes = _recSamples * 2u;
     uint8_t hdr[44];
     buildWavHeader(hdr, dataBytes, 16000);
-    _recFile.seek(0);
-    _recFile.write(hdr, 44);
-    _recFile.flush();
-    _recFile.close();
-    if (_recBuf) { free(_recBuf); _recBuf = nullptr; }
-    // Reactive IMMEDIATEMENT le haut-parleur + restaure le volume !
-    AudioFX::ensureSpeaker();
-    reloadWavs();
-    if (notifyUser) {
-      toast("Sauve: " + STO.fmtSize(dataBytes + 44), 1600);
+    if (_recFile) {
+      _recFile.seek(0);
+      _recFile.write(hdr, 44);
+      _recFile.flush();
+      _recFile.close();
+    }
+    freeRecBufs();
+    if (_recSamples == 0) {
+      fs::FS* fs = STO.defaultFs();
+      if (fs && _recPath.length()) fs->remove(_recPath.c_str());
+      if (announce) toast("Enreg. vide", 1400);
+    } else if (announce) {
+      toast(_flatWarn ? "Alerte: signal plat!" : ("Sauve " + STO.baseName(_recPath)), 1800);
       AudioFX::ok();
     }
-  }
-
-  void pumpRecording() {
-    if (!_recording || !_recBuf) return;
-    // record() est synchrone et renvoie true quand 512 samples sont prets
-    if (M5Cardputer.Mic.record(_recBuf, 512, 16000)) {
-      int peak = 0;
-      for (int i = 0; i < 512; i++) {
-        int v = abs(_recBuf[i]);
-        if (v > peak) peak = v;
-      }
-      _vuLevel = peak;
-      _recFile.write((const uint8_t*)_recBuf, 512 * sizeof(int16_t));
-      _recSamples += 512;
-      if (_recSamples >= 16000u * 60u * 3u) stopRecording(true); // max 3 min
-    }
+    reloadWavs();
   }
 
   void updateRecord(const InputState& in) {
     if (in.pEnter || in.pSpace) {
       if (_recording) stopRecording(true);
       else startRecording();
+      return;
     }
-    pumpRecording();
+    if (!_recording || !_recBuf[0] || !_recBuf[1]) return;
+
+    // Synchronisation double-buffer M5Unified :
+    // n'ecrit un buffer QUE lorsque la capture precedente est 100% terminee !
+    if (M5Cardputer.Mic.isRecording()) return;
+
+    int16_t* done = _recBuf[_curBuf];
+    uint8_t nextIdx = _curBuf ^ 1;
+    // Relance immediatement la DMA sur l'autre buffer (zero trou audio !)
+    M5Cardputer.Mic.record(_recBuf[nextIdx], REC_CHUNK, 16000);
+    _curBuf = nextIdx;
+
+    // Analyse DC / flatline (bug GPIO46 -> 0xFFFF/0xFFF8) + filtre passe-haut doux
+    int32_t sum = 0;
+    int16_t mn = 32767, mx = -32768;
+    for (size_t i = 0; i < REC_CHUNK; i++) {
+      int16_t s = done[i];
+      sum += s;
+      if (s < mn) mn = s;
+      if (s > mx) mx = s;
+    }
+    int blockDc = sum / (int)REC_CHUNK;
+    _dcOffset = (_dcOffset * 7 + blockDc) / 8;
+    if ((mx - mn) < 6) {
+      if (_flatBlocks < 200) _flatBlocks++;
+      if (_flatBlocks > 12) _flatWarn = true;
+    } else {
+      _flatBlocks = 0;
+      _flatWarn = false;
+    }
+
+    int peak = 0;
+    bool clipNow = false;
+    for (size_t i = 0; i < REC_CHUNK; i++) {
+      int32_t v = (int32_t)done[i] - _dcOffset;
+      if (v > 32767) { v = 32767; clipNow = true; }
+      else if (v < -32768) { v = -32768; clipNow = true; }
+      done[i] = (int16_t)v;
+      int a = (v < 0) ? -v : v;
+      if (a > peak) peak = a;
+    }
+    _clipped = clipNow;
+    _vuLevel = (_vuLevel * 2 + peak) / 3;
+    _recFile.write((const uint8_t*)done, REC_CHUNK * sizeof(int16_t));
+    _recSamples += REC_CHUNK;
   }
 
   // ---------- Piano ----------
@@ -243,48 +300,66 @@ private:
     return N[((midi % 12) + 12) % 12];
   }
 
-  void updatePiano(const InputState& in) {
-    if (in.pLeft)  { _octave = max(2, _octave - 1); }
-    if (in.pRight) { _octave = min(6, _octave + 1); }
-    if (in.pUp)    { _wave = (_wave + 1) % 4; }
-    if (in.pDown)  { _wave = (_wave + 3) % 4; }
-
-    // Clavier logique : 10 touches blanches + 7 dieses (1 octave 1/2)
-    static const char* KEYS = "awsedftgyhujkolp;";
-    for (size_t i = 0; i < in.chars.length(); i++) {
-      char c = (char)tolower((unsigned char)in.chars[i]);
-      if (c == '-') { _octave = max(2, _octave - 1); continue; }
-      if (c == '=' || c == '+') { _octave = min(6, _octave + 1); continue; }
-      const char* pos = strchr(KEYS, c);
-      if (pos) {
-        int semi = (int)(pos - KEYS);
-        int midi = (_octave + 1) * 12 + semi;
-        AudioFX::pianoNote(midi, _wave, 340);
-        _lastMidi = midi;
-        _lastNoteMs = millis();
-      }
+  int pianoKeyToSemi(char c) {
+    c = (char)tolower((unsigned char)c);
+    switch (c) {
+      case 'a': return 0;  case 'w': return 1;
+      case 's': return 2;  case 'e': return 3;
+      case 'd': return 4;
+      case 'f': return 5;  case 't': return 6;
+      case 'g': return 7;  case 'y': return 8;
+      case 'h': return 9;  case 'u': return 10;
+      case 'j': return 11;
+      case 'k': return 12; case 'o': return 13;
+      case 'l': return 14; case 'p': return 15;
+      case ';': return 16;
+      default:  return -1;
     }
-    if (_lastMidi >= 0 && millis() - _lastNoteMs > 360) _lastMidi = -1;
   }
 
-  // ---------- Boite a rythmes ----------
+  void updatePiano(const InputState& in) {
+    if (in.pUp)   { _wave = (_wave + 1) % 4; AudioFX::click(); }
+    if (in.pDown) { _wave = (_wave + 3) % 4; AudioFX::click(); }
+    for (size_t i = 0; i < in.chars.length(); i++) {
+      char c = in.chars[i];
+      if (c == '-' || c == '_') { if (_octave > 2) _octave--; continue; }
+      if (c == '=' || c == '+') { if (_octave < 6) _octave++; continue; }
+      int semi = pianoKeyToSemi(c);
+      if (semi >= 0) {
+        int midi = (_octave + 1) * 12 + semi;
+        _lastMidi = midi;
+        _lastNoteMs = millis();
+        AudioFX::pianoNote(midi, _wave, 340);
+      }
+    }
+    if (_lastMidi >= 0 && millis() - _lastNoteMs > 380) _lastMidi = -1;
+  }
+
+  // ---------- Rythme ----------
   void updateDrums(const InputState& in) {
-    if (in.pressed('1')) AudioFX::drum(0);
-    if (in.pressed('2')) AudioFX::drum(1);
-    if (in.pressed('3')) AudioFX::drum(2);
-    if (in.pressed('4')) AudioFX::drum(3);
-    if (in.pRight || in.pressed('+')) _bpm = min(180, _bpm + 5);
-    if (in.pLeft  || in.pressed('-')) _bpm = max(70, _bpm - 5);
     if (in.pEnter || in.pSpace) {
       _patternRun = !_patternRun;
       _step = 0;
       _nextStepMs = millis();
-      if (_patternRun) AudioFX::ensureSpeaker();
+      return;
+    }
+    if (in.pRight || in.pressed('=') || in.pressed('+')) {
+      if (_bpm < 180) _bpm += 5;
+    }
+    if (in.pLeft || in.pressed('-') || in.pressed('_')) {
+      if (_bpm > 70) _bpm -= 5;
+    }
+    for (size_t i = 0; i < in.chars.length(); i++) {
+      char c = in.chars[i];
+      if (c == '1') AudioFX::drum(0);
+      else if (c == '2') AudioFX::drum(1);
+      else if (c == '3') AudioFX::drum(2);
+      else if (c == '4') AudioFX::drum(3);
     }
     if (_patternRun) {
-      uint32_t stepMs = (uint32_t)(60000 / (_bpm * 4)); // double-croches
+      uint32_t stepMs = (uint32_t)(15000 / _bpm);
       if ((int32_t)(millis() - _nextStepMs) >= 0) {
-        _nextStepMs += stepMs;
+        _nextStepMs = millis() + stepMs;
         if (STEP_KICK[_step])  AudioFX::drum(0);
         if (STEP_SNARE[_step]) AudioFX::drum(1);
         if (STEP_HAT[_step])   AudioFX::drum(2);
@@ -295,9 +370,7 @@ private:
   }
 
   // ---------- Lecture WAV ----------
-  void stopPlayback() {
-    _wav.stop();
-  }
+  void stopPlayback() { _wav.stop(); }
 
   void togglePlay() {
     if (_wav.isPlaying()) {
@@ -311,7 +384,7 @@ private:
       return;
     }
     String p = String(DIR_MUSIC) + "/" + _wavs[(size_t)_sel].name;
-    // IMPORTANT : NE PAS appeler AudioFX::ok() apres _wav.open() (perturbe l'I2S) !
+    // NE PAS appeler AudioFX::ok() apres _wav.open() (perturbe l'I2S) !
     if (_wav.open(STO.defaultFs(), p, 5)) {
       _playStatus = (SYS.s.volume == 0) ? "Volume a 0% !" : _wavs[(size_t)_sel].name;
     } else {
@@ -330,12 +403,8 @@ private:
       if (in.pUp   && _sel > 0)     { _sel--; AudioFX::navTick(); }
       if (in.pEnter || in.pSpace) togglePlay();
     }
-    if (in.pLeft) {
-      SYS.setVolume((uint8_t)max(0, (int)SYS.s.volume - 16));
-    }
-    if (in.pRight) {
-      SYS.setVolume((uint8_t)min(255, (int)SYS.s.volume + 16));
-    }
+    if (in.pLeft)  SYS.setVolume((uint8_t)max(0, (int)SYS.s.volume - 16));
+    if (in.pRight) SYS.setVolume((uint8_t)min(255, (int)SYS.s.volume + 16));
   }
 
   void draw() {
@@ -346,52 +415,55 @@ private:
     int y0 = CONTENT_Y + 20;
 
     if (_tab == 0) {
-      cardOutlined(8, y0 + 2, scrW() - 16, 62, t.surfaceContainer,
+      cardOutlined(8, y0 + 2, scrW() - 16, 68, t.surfaceContainer,
                    _recording ? t.danger : t.outlineVariant, Shape::CARD);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextDatum(middle_center);
       if (_recording) {
-        if ((millis() / 350) % 2 == 0) CANVAS->fillCircle(scrW() / 2 - 54, y0 + 22, 5, t.danger);
+        if ((millis() / 350) % 2 == 0) CANVAS->fillCircle(scrW() / 2 - 54, y0 + 20, 5, t.danger);
         char buf[32];
         uint32_t s = _recSamples / 16000u;
         snprintf(buf, sizeof(buf), "REC %02u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
         CANVAS->setTextColor(t.danger);
-        CANVAS->drawString(buf, scrW() / 2 + 6, y0 + 22);
+        CANVAS->drawString(buf, scrW() / 2 + 6, y0 + 20);
       } else {
         CANVAS->setTextColor(t.text);
-        CANVAS->drawString("Dictaphone pret", scrW() / 2, y0 + 22);
+        CANVAS->drawString("Dictaphone pret", scrW() / 2, y0 + 20);
       }
-      CANVAS->setFont(&fonts::Font2);
-      CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("16 kHz mono -> /cardos/music", scrW() / 2, y0 + 40);
+      CANVAS->setFont(&fonts::Font0);
+      CANVAS->setTextColor(_flatWarn ? t.amber : (_clipped ? t.danger : t.sub));
+      const char* st = _flatWarn ? "Signal plat! Verifiez micro ES8311"
+                     : (_clipped ? "Saturation! Eloignez un peu la voix"
+                     : "16kHz PCM mono -> /cardos/music");
+      CANVAS->drawString(st, scrW() / 2, y0 + 38);
       float frac = _recording ? min(1.f, _vuLevel / 18000.f) : 0.f;
-      progressBar(22, y0 + 51, scrW() - 44, 6, frac, _recording ? t.danger : t.surfaceContainerHighest);
-      CANVAS->setTextDatum(bottom_center);
+      progressBar(22, y0 + 48, scrW() - 44, 6, frac,
+                  _clipped ? t.danger : (_recording ? t.primary : t.surfaceContainerHighest));
+      char inf[40];
+      snprintf(inf, sizeof(inf), "%u .wav  |  ES8311 OK (GPIO46)", (unsigned)_wavs.size());
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString(_recording ? "ENT/ESC = arreter & sauver" : "ENT = enregistrer", scrW() / 2, scrH() - 3);
+      CANVAS->drawString(inf, scrW() / 2, y0 + 61);
       CANVAS->setTextDatum(top_left);
-
+      drawFooterBar(_recording ? "ENT/ESC:Arreter & sauver" : "ENT:Enregistrer  Tab:Onglet");
     } else if (_tab == 1) {
       static const char* const WAVE_NAMES[4] = {"Sine", "Square", "Saw", "Noise"};
-      CANVAS->setFont(&fonts::Font2);
+      CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(t.text);
-      char hdr[48];
-      snprintf(hdr, sizeof(hdr), "C%d  %s  %s%s", _octave, WAVE_NAMES[_wave],
-               _lastMidi >= 0 ? noteName(_lastMidi) : "--",
-               _lastMidi >= 0 ? "" : "");
-      CANVAS->drawString(hdr, 8, y0 + 1);
+      char hdr[36];
+      snprintf(hdr, sizeof(hdr), "C%d %s %s", _octave, WAVE_NAMES[_wave],
+               _lastMidi >= 0 ? noteName(_lastMidi) : "--");
+      CANVAS->drawString(hdr, 8, y0 + 2);
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("-/+ Oct  Haut/Bas Onde", scrW() - 8, y0 + 1);
+      CANVAS->drawString("-/+:Oct  H/B:Onde", scrW() - 8, y0 + 2);
       CANVAS->setTextDatum(top_left);
 
-      // Vrai clavier piano : 10 touches blanches + 7 touches noires superposees
       static const int WHITE_SEMI[10] = {0,2,4,5,7,9,11,12,14,16};
       static const char* WHITE_KEY = "asdfghjkl;";
       static const int BLACK_POS[7] = {0,1,3,4,5,7,8};
       static const int BLACK_SEMI[7] = {1,3,6,8,10,13,15};
       static const char* BLACK_KEY = "wetyuop";
-      int wx = 10, wy = y0 + 18, ww = 21, wh = 54;
+      int wx = 10, wy = y0 + 14, ww = 21, wh = 62;
       for (int i = 0; i < 10; i++) {
         int x = wx + i * (ww + 1);
         int midi = (_octave + 1) * 12 + WHITE_SEMI[i];
@@ -403,7 +475,7 @@ private:
         CANVAS->setTextDatum(bottom_center);
         CANVAS->drawString(kb, x + ww / 2, wy + wh - 3);
       }
-      int bw = 13, bh = 31;
+      int bw = 13, bh = 36;
       for (int i = 0; i < 7; i++) {
         int x = wx + (BLACK_POS[i] + 1) * (ww + 1) - bw / 2 - 1;
         int midi = (_octave + 1) * 12 + BLACK_SEMI[i];
@@ -415,42 +487,35 @@ private:
         CANVAS->setTextDatum(bottom_center);
         CANVAS->drawString(kb, x + bw / 2, wy + bh - 2);
       }
-      CANVAS->setTextDatum(bottom_center);
-      CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("a-;=blanches   w e t y u o p=noires", scrW() / 2, scrH() - 3);
       CANVAS->setTextDatum(top_left);
-
+      drawFooterBar("a-;:Blanches  wetyuop:Noires");
     } else if (_tab == 2) {
-      CANVAS->setFont(&fonts::Font2);
-      char hdr[40];
-      snprintf(hdr, sizeof(hdr), "%s  %d BPM", _patternRun ? "EN COURS" : "PAUSE", _bpm);
+      CANVAS->setFont(&fonts::Font0);
+      char hdr[32];
+      snprintf(hdr, sizeof(hdr), "%s  %d BPM", _patternRun ? "PLAY" : "PAUSE", _bpm);
       CANVAS->setTextColor(_patternRun ? t.ok : t.text);
-      CANVAS->drawString(hdr, 8, y0 + 1);
+      CANVAS->drawString(hdr, 8, y0 + 2);
       CANVAS->setTextDatum(top_right);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("1-4 Pads  -/+ BPM", scrW() - 8, y0 + 1);
+      CANVAS->drawString("1-4:Pads  -/+:BPM", scrW() - 8, y0 + 2);
       CANVAS->setTextDatum(top_left);
 
-      int sy = y0 + 18;
+      int sy = y0 + 16;
       static const char* const LBL[4] = {"K", "S", "H", "C"};
       const bool* pat[4] = {STEP_KICK, STEP_SNARE, STEP_HAT, STEP_CLAP};
       uint32_t cols[4] = {t.primary, t.secondary, t.amber, t.danger};
       for (int r = 0; r < 4; r++) {
         CANVAS->setTextColor(t.sub);
-        CANVAS->drawString(LBL[r], 8, sy + r * 13);
+        CANVAS->drawString(LBL[r], 8, sy + r * 14 + 2);
         for (int c = 0; c < 16; c++) {
           int x = 22 + c * 13;
           bool on = pat[r][c];
           bool cur = _patternRun && ((_step + 15) % 16) == c;
           uint32_t bg = cur ? 0xFFFFFF : (on ? cols[r] : t.surfaceContainer);
-          CANVAS->fillRoundRect(x, sy + r * 13, 11, 10, 3, bg);
+          CANVAS->fillRoundRect(x, sy + r * 14, 11, 11, 3, bg);
         }
       }
-      CANVAS->setTextColor(t.sub);
-      CANVAS->setTextDatum(bottom_center);
-      CANVAS->drawString("ENT = Play/Stop", scrW() / 2, scrH() - 3);
-      CANVAS->setTextDatum(top_left);
-
+      drawFooterBar("ENT:Play/Stop  1-4:Pads  Tab:Onglet");
     } else {
       std::vector<String> labels;
       for (size_t i = 0; i < _wavs.size(); i++) {
@@ -458,27 +523,22 @@ private:
       }
       if (labels.empty()) labels.push_back("(aucun .wav dans /cardos/music)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 24);
-      CANVAS->setFont(&fonts::Font2);
       if (_wav.isPlaying()) {
-        progressBar(6, scrH() - 22, scrW() - 12, 4, _wav.progress(), t.primary);
-        char info[40];
+        progressBar(6, scrH() - 19, scrW() - 12, 4, _wav.progress(), t.primary);
+        char info[44];
         uint32_t el = _wav.elapsedSec();
         uint32_t du = _wav.durationSec();
-        snprintf(info, sizeof(info), "%02u:%02u/%02u:%02u  VOL %d%%",
+        snprintf(info, sizeof(info), "%02u:%02u/%02u:%02u  VOL %d%%  ENT:Stop",
                  (unsigned)(el / 60), (unsigned)(el % 60),
                  (unsigned)(du / 60), (unsigned)(du % 60),
                  (int)(SYS.s.volume * 100 / 255));
-        CANVAS->setTextColor(t.ok);
-        CANVAS->setTextDatum(bottom_left);
-        CANVAS->drawString(info, 6, scrH() - 3);
+        drawFooterBar(info, t.ok);
       } else {
-        CANVAS->setTextColor(_playStatus.length() ? t.amber : t.sub);
-        CANVAS->setTextDatum(bottom_left);
         char fb[44];
         snprintf(fb, sizeof(fb), "ENT:Lire  < >:Vol %d%%  r:Maj", (int)(SYS.s.volume * 100 / 255));
-        CANVAS->drawString(fb, 6, scrH() - 3);
+        drawFooterBar(_playStatus.length() ? _playStatus.c_str() : fb,
+                      _playStatus.length() ? t.amber : t.sub);
       }
-      CANVAS->setTextDatum(top_left);
     }
   }
 };

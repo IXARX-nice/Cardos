@@ -170,7 +170,7 @@ private:
       y += 11;
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString(_tab == 0 ? "Tab = onglet suivant" : "Entree = lancer  e = cible  Tab = onglet", 8, scrH() - 11);
+    drawFooterBar(_tab == 0 ? "Tab:Onglet" : "ENT:Lancer  e:Cible  Tab:Onglet");
     CANVAS->setTextDatum(top_left);
     (void)t;
   }

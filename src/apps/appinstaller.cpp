@@ -209,7 +209,7 @@ private:
       CANVAS->drawString(buf, 14, CONTENT_Y + 83);
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("ENT=Installer  d=Suppr  ESC=Retour", 8, scrH() - 11);
+    drawFooterBar("ENT:Installer  d:Suppr  ESC:Retour");
   }
 
   void drawSuccess() {
@@ -226,7 +226,7 @@ private:
     CANVAS->setTextColor(t.sub);
     CANVAS->drawString("Ajoutee dans /cardos/application/", scrW() / 2, CONTENT_Y + 66);
     CANVAS->setTextDatum(top_left);
-    CANVAS->drawString("ENT=Lancer  d=Suppr .capp  ESC=Fin", 8, scrH() - 11);
+    drawFooterBar("ENT:Lancer  d:Suppr  ESC:Fin");
   }
 };
 

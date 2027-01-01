@@ -1,9 +1,11 @@
 #include "core/audio.h"
 #include "core/system.h"
 #include <M5Cardputer.h>
+#include <driver/gpio.h>
 #include <math.h>
 
 namespace AudioFX {
+
 static uint8_t _waveSine[128], _waveSquare[128], _waveSaw[128], _waveNoise[128];
 static int16_t _drumSnare[512];
 static int16_t _drumHat[256];
@@ -20,10 +22,8 @@ static void makeWaves() {
     _waveSquare[i] = (p < 0.5f) ? 230 : 26;
     _waveSaw[i] = (uint8_t)(26 + 204 * p);
     seed = seed * 1103515245u + 12345u;
-    // Correct range 18..237 (no uint8_t wrap!)
     _waveNoise[i] = (uint8_t)(18u + ((seed >> 16) % 220u));
   }
-  // Echantillons batterie PCM 16 bits signes avec enveloppe exponentielle propre
   for (int i = 0; i < 512; i++) {
     seed = seed * 1103515245u + 12345u;
     float env = expf(-(float)i / 140.f);
@@ -47,15 +47,66 @@ static void makeWaves() {
   _wavesReady = true;
 }
 
+// Re-bascule proprement ES8311 vers le haut-parleur (apres arret complet du micro)
 void ensureSpeaker() {
   if (M5Cardputer.Mic.isEnabled()) {
+    uint32_t t0 = millis();
+    while (M5Cardputer.Mic.isRecording() && (millis() - t0 < 200)) delay(1);
     M5Cardputer.Mic.end();
+    delay(50); // Stabilisation codec ES8311
   }
   if (!M5Cardputer.Speaker.isEnabled()) {
+    auto scfg = M5Cardputer.Speaker.config();
+    scfg.sample_rate = 44100;
+    scfg.dma_buf_count = 8;
+    scfg.dma_buf_len = 256;
+    scfg.task_priority = 4;
+    M5Cardputer.Speaker.config(scfg);
     M5Cardputer.Speaker.begin();
+    delay(20);
   }
-  uint8_t vol = SYS.s.volume;
-  M5Cardputer.Speaker.setVolume(vol);
+  M5Cardputer.Speaker.setVolume(SYS.s.volume);
+}
+
+// Bascule propre ES8311 vers le micro avec correctif GPIO46 ASDOUT (M5Unified #456)
+bool beginMic(uint32_t sampleRate) {
+  if (M5Cardputer.Speaker.isEnabled()) {
+    M5Cardputer.Speaker.stop();
+    M5Cardputer.Speaker.end();
+    delay(50);
+  }
+  // Correctif materiel Cardputer ADV : M5.begin() peut laisser GPIO46 (ES8311 ASDOUT)
+  // force en sortie HIGH -> echantillons figes a 0xFFFF / 0xFFF8 !
+  gpio_reset_pin(GPIO_NUM_46);
+  gpio_set_direction(GPIO_NUM_46, GPIO_MODE_INPUT);
+  delay(10);
+
+  auto mcfg = M5Cardputer.Mic.config();
+  mcfg.sample_rate = sampleRate;
+  mcfg.over_sampling = 2;
+  mcfg.magnification = 16;
+  mcfg.noise_filter_level = 64;
+  mcfg.dma_buf_count = 8;
+  mcfg.dma_buf_len = 256;
+  mcfg.task_pinned_core = 0;
+  M5Cardputer.Mic.config(mcfg);
+  bool ok = M5Cardputer.Mic.begin();
+  if (!ok) {
+    ensureSpeaker();
+    return false;
+  }
+  delay(30); // Warm-up ES8311 ADC
+  return true;
+}
+
+void endMic() {
+  if (M5Cardputer.Mic.isEnabled()) {
+    uint32_t t0 = millis();
+    while (M5Cardputer.Mic.isRecording() && (millis() - t0 < 200)) delay(1);
+    M5Cardputer.Mic.end();
+    delay(50);
+  }
+  ensureSpeaker();
 }
 
 void init() {
@@ -83,11 +134,11 @@ static void playTone(float f, uint16_t ms, int wave, int channel = 0) {
 void click()      { playTone(1650.f, 20, 0, 0); }
 void navTick()    { playTone(2100.f, 12, 0, 0); }
 void paneSwitch() { playTone(980.f,  20, 0, 0); playTone(1320.f, 24, 0, 0); }
-void tabSwitch()  { playTone(1240.f, 18, 0, 0); }
-void ok()         { playTone(640.f,  40, 0, 0); playTone(1020.f, 60, 0, 0); }
-void err()        { playTone(180.f, 120, 1, 0); }
-void back()       { playTone(520.f,  35, 0, 0); }
-void notify()     { playTone(880.f,  60, 0, 0); playTone(1320.f, 95, 0, 0); }
+void tabSwitch()  { playTone(1180.f, 18, 0, 0); }
+void ok()         { playTone(880.f,  35, 0, 0); playTone(1320.f, 55, 0, 0); }
+void err()        { playTone(260.f,  75, 1, 0); playTone(195.f,  100, 1, 0); }
+void back()       { playTone(560.f,  28, 0, 0); }
+void notify()     { playTone(1046.f, 45, 0, 0); playTone(1568.f, 95, 0, 0); }
 void bootChime()  {
   if (silent()) return;
   makeWaves();
@@ -110,7 +161,6 @@ void pianoNote(int midi, int wave, uint16_t ms) {
                    : (wave == 2) ? _waveSaw
                    : (wave == 3) ? _waveNoise
                                  : _waveSine;
-  // Canal 6 dedie au piano, stop_current=true pour un retrigger net sans notes bloquees
   M5Cardputer.Speaker.tone(midiFreq(midi), ms, 6, true, w, 128, false);
 }
 
@@ -122,7 +172,6 @@ void drum(int kind) {
   if (silent()) return;
   makeWaves();
   ensureSpeaker();
-  // Canaux separes pour superposer Kick + Snare + Hat + Clap proprement !
   switch (kind) {
     case 0: // Kick
       M5Cardputer.Speaker.tone(110.f, 90, 1, true, _waveSine, 128, false);

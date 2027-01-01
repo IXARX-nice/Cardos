@@ -289,12 +289,7 @@ private:
       if (!_scannedOnce) labels.push_back("ENT = lancer le scan");
       else if (labels.empty()) labels.push_back("(rien — ENT pour rescanner)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
-      CANVAS->drawFastHLine(0, scrH() - 13, scrW(), t.outlineVariant);
-      CANVAS->setFont(&fonts::Font2);
-      CANVAS->setTextColor(t.sub);
-      CANVAS->setTextDatum(middle_left);
-      CANVAS->drawString("ENT/r:Scan  TAB:Onglet", 6, scrH() - 6);
-      CANVAS->setTextDatum(top_left);
+      drawFooterBar("ENT/r:Scan  Tab:Onglet");
     } else if (_mode == 1) {
       if (_advertising) drawPulseDot(scrW() / 2, 54, 4, t.primary, millis());
       CANVAS->setFont(&fonts::FreeSans9pt7b);

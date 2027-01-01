@@ -218,7 +218,7 @@ private:
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("ENT:Editer  n:Nouv  DEL:Suppr", 6, scrH() - 2);
+    drawFooterBar("ENT:Editer  n:Nouv  DEL:Suppr");
     CANVAS->setTextDatum(top_left);
   }
 
@@ -287,7 +287,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    CANVAS->drawString("ESC:Sauver+Retour  Ctrl+S:Sauver", 6, scrH() - 2);
+    drawFooterBar("ESC:Sauver+Retour  ^S:Sauver");
     CANVAS->setTextDatum(top_left);
   }
 };

@@ -458,7 +458,7 @@ private:
       CANVAS->setTextDatum(top_left);
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("ENT=Creer  ESC=Quitter", 8, scrH() - 11);
+    drawFooterBar("ENT:Creer  ESC:Quitter");
   }
 
   void drawEditor() {
@@ -508,7 +508,7 @@ private:
       CANVAS->drawString(nb, 2, y0 + i * lineH);
     }
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("ESC=Actions  ^R=Test  ^S=Save", 6, scrH() - 11);
+    drawFooterBar("ESC:Actions  ^R:Test  ^S:Save");
   }
 };
 

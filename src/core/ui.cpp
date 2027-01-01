@@ -498,3 +498,21 @@ void TextPrompt::draw() {
 }
 
 void TextPrompt::drawContent() { draw(); }
+
+void drawFooterBar(const char* hint, uint32_t textColor) {
+  const Theme& t = th();
+  int w = scrW();
+  int h = 12;
+  int y = scrH() - h;
+  CANVAS->fillRect(0, y, w, h, t.surfaceContainerLow);
+  CANVAS->drawFastHLine(0, y, w, t.outlineVariant);
+  if (hint && hint[0]) {
+    CANVAS->setFont(&fonts::Font0);
+    char buf[64];
+    truncateText(hint, w - 10, buf, sizeof(buf));
+    CANVAS->setTextColor(textColor ? textColor : t.sub);
+    CANVAS->setTextDatum(middle_center);
+    CANVAS->drawString(buf, w / 2, y + h / 2 + 1);
+    CANVAS->setTextDatum(top_left);
+  }
+}

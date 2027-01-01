@@ -186,13 +186,13 @@ private:
       for (auto& b : BRANDS) labels.push_back(b.name);
       labels.push_back("[TV-B-Gone] extinction universelle (g)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
-      CANVAS->drawString("TX seul (GPIO44) — aucun apprentissage possible", 6, scrH() - 11);
+      drawFooterBar("TX seul GPIO44  ENT:Envoyer");
     } else if (_mode == Mode::Files) {
       std::vector<String> labels;
       for (auto& f : _files) labels.push_back(f.name);
       if (labels.empty()) labels.push_back("(aucun .ir dans " DIR_IR ")");
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
-      CANVAS->drawString("Copiez vos .ir Flipper Zero dans " DIR_IR, 6, scrH() - 11);
+      drawFooterBar("Fichiers .ir dans /cardos/ir");
     } else {
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(t.text);

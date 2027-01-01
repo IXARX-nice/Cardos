@@ -61,7 +61,7 @@ public:
 
   // Reseaux enregistres
   void loadSaved();
-  void saveNetwork(const String& ssid, const String& pass);
+  bool saveNetwork(const String& ssid, const String& pass);
   bool forgetNetwork(const String& ssid);
   String passwordFor(const String& ssid) const;
   bool isSaved(const String& ssid) const;
@@ -92,7 +92,7 @@ private:
   std::vector<SavedNet> _saved;
   std::vector<ScannedNet> _scanned;
 
-  void persistSaved();
+  bool persistSaved();
   void updateState();
   void scheduleRetry();
   uint32_t backoffMs() const;

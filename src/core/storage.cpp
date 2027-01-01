@@ -27,20 +27,28 @@ bool Storage::begin() {
   SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
   sdOk = SD.begin(PIN_SD_CS, SPI, 25000000);
   lfsOk = LittleFS.begin(true);
+  // Les dossiers systeme (/cardos/...) sont crees UNIQUEMENT sur la carte SD.
   if (sdOk) {
-    ensureDirs();
+    makeTree(&SD, true);
     migrateLegacyDirs(&SD);
   }
-  if (lfsOk) {
-    makeTree(&LittleFS, false);
-    migrateLegacyDirs(&LittleFS);
+  return sdOk;
+}
+
+bool Storage::mountSdRetry() {
+  SD.end();
+  delay(40);
+  SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
+  sdOk = SD.begin(PIN_SD_CS, SPI, 25000000);
+  if (sdOk) {
+    makeTree(&SD, true);
+    migrateLegacyDirs(&SD);
   }
-  return sdOk || lfsOk;
+  return sdOk;
 }
 
 void Storage::ensureDirs() {
   if (sdOk) makeTree(&SD, true);
-  if (lfsOk) makeTree(&LittleFS, false);
 }
 
 void Storage::ensureParentDirs(fs::FS* fs, const String& filePath) {
@@ -92,7 +100,7 @@ void Storage::migrateLegacyDirs(fs::FS* fs) {
   }
 }
 
-fs::FS* Storage::defaultFs() { return sdOk ? (fs::FS*)&SD : (fs::FS*)&LittleFS; }
+fs::FS* Storage::defaultFs() { return sdOk ? (fs::FS*)&SD : nullptr; }
 fs::FS* Storage::fsByIndex(int i) { return i == 0 ? (fs::FS*)&SD : (fs::FS*)&LittleFS; }
 const char* Storage::fsName(fs::FS* fs) { return (fs == (fs::FS*)&SD) ? "SD" : "LFS"; }
 
