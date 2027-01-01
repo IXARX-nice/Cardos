@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/audio.h"
 #include "core/system.h"
 #include <BLEDevice.h>
@@ -289,7 +290,7 @@ private:
       if (!_scannedOnce) labels.push_back("ENT = lancer le scan");
       else if (labels.empty()) labels.push_back("(rien — ENT pour rescanner)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 13, labels, _sel, _scroll, t.primaryContainer, 14);
-      drawFooterBar("ENT/r:Scan  Tab:Onglet");
+      drawFooterBar(tr(StrId::FTR_BLE_SCAN));
     } else if (_mode == 1) {
       if (_advertising) drawPulseDot(scrW() / 2, 54, 4, t.primary, millis());
       CANVAS->setFont(&fonts::FreeSans9pt7b);

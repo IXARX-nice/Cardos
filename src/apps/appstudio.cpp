@@ -4,6 +4,7 @@
 #include "core/capp_fs.h"
 #include "core/storage.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/audio.h"
 #include "ui/submenu.h"
 #include "config.h"
@@ -458,7 +459,7 @@ private:
       CANVAS->setTextDatum(top_left);
     }
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("ENT:Creer  ESC:Quitter");
+    drawFooterBar(tr(StrId::FTR_STUDIO_LIST));
   }
 
   void drawEditor() {
@@ -508,7 +509,7 @@ private:
       CANVAS->drawString(nb, 2, y0 + i * lineH);
     }
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("ESC:Actions  ^R:Test  ^S:Save");
+    drawFooterBar(tr(StrId::FTR_STUDIO_EDIT));
   }
 };
 

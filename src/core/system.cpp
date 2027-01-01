@@ -94,11 +94,22 @@ void CardSystem::setHudScreensaver(bool on) {
   save();
 }
 
+void CardSystem::setLang(Lang l, bool persist) {
+  uint8_t v = (uint8_t)l;
+  if (v >= (uint8_t)Lang::COUNT) v = 0;
+  s.lang = v;
+  s.langChosen = true;
+  g_osLang = (Lang)v;
+  if (persist) save();
+}
+
 void CardSystem::begin() {
   load();
   rebuildTheme();
   _lastActivityMs = millis();
   _dimmed = false;
+  _power = ScreenPower::Active;
+  _dimStartMs = 0;
   applyBrightness();
   M5Cardputer.Speaker.setVolume(s.volume);
 }
@@ -119,6 +130,10 @@ void CardSystem::load() {
   s.m3Style = p.getUChar("m3style", s.m3Style);
   s.wallDynamicColor = p.getBool("m3wall", s.wallDynamicColor);
   s.hudScreensaver = p.getBool("hudss", s.hudScreensaver);
+  s.lang = p.getUChar("lang", s.lang);
+  if (s.lang >= (uint8_t)Lang::COUNT) s.lang = 0;
+  s.langChosen = p.getBool("langset", s.langChosen);
+  g_osLang = (Lang)s.lang;
   if (s.wallpaperPath.length() && !CardLogic::isValidWallpaperPath(s.wallpaperPath.c_str())) {
     s.wallpaperPath = "";
   }
@@ -141,6 +156,8 @@ void CardSystem::save() {
   p.putUChar("m3style", s.m3Style);
   p.putBool("m3wall", s.wallDynamicColor);
   p.putBool("hudss", s.hudScreensaver);
+  p.putUChar("lang", s.lang);
+  p.putBool("langset", s.langChosen);
   p.end();
 }
 
@@ -152,6 +169,8 @@ void CardSystem::applyBrightness() {
 void CardSystem::setBrightness(uint8_t v) {
   s.brightness = v;
   _dimmed = false;
+  _power = ScreenPower::Active;
+  _dimStartMs = 0;
   _lastActivityMs = millis();
   applyBrightness();
   save();
@@ -207,20 +226,49 @@ void CardSystem::setWallpaper(const String& path) {
 
 void CardSystem::notifyActivity() {
   _lastActivityMs = millis();
-  if (_dimmed) {
-    _dimmed = false;
-    applyBrightness();
+  if (_power != ScreenPower::Active) {
+    wakeScreen();
   }
 }
 
+bool CardSystem::wakeScreen() {
+  bool wasAsleep = (_power != ScreenPower::Active);
+  _lastActivityMs = millis();
+  _dimStartMs = 0;
+  _dimmed = false;
+  if (_power == ScreenPower::ScreenOff) {
+    M5Cardputer.Display.wakeup();
+  }
+  _power = ScreenPower::Active;
+  applyBrightness();
+  return wasAsleep;
+}
+
+void CardSystem::enterStandby() {
+  _power = ScreenPower::ScreenOff;
+  _dimmed = true;
+  M5Cardputer.Display.setBrightness(0);
+  M5Cardputer.Display.sleep();
+}
+
 void CardSystem::updateDim() {
-  if (CardLogic::shouldDimScreen(s.torch, s.dimTimeoutSec, millis(), _lastActivityMs)) {
-    if (!_dimmed) {
-      _dimmed = true;
-      applyBrightness();
+  if (s.torch) {
+    if (_power != ScreenPower::Active) wakeScreen();
+    return;
+  }
+  uint32_t nowMs = millis();
+  if (_power == ScreenPower::ScreenOff) return;
+  if (_power == ScreenPower::DimHud) {
+    // 5 secondes apres activation du Dim, extinction complete de l'ecran
+    if (nowMs - _dimStartMs >= 5000u) {
+      enterStandby();
     }
-  } else if (_dimmed) {
-    _dimmed = false;
+    return;
+  }
+  if (CardLogic::shouldDimScreen(s.torch, s.dimTimeoutSec, nowMs, _lastActivityMs)) {
+    _power = ScreenPower::DimHud;
+    _dimmed = true;
+    _dimStartMs = nowMs;
     applyBrightness();
   }
 }
@@ -428,8 +476,8 @@ void CardSystem::reboot() {
 }
 
 void CardSystem::deepSleep() {
-  M5Cardputer.Display.setBrightness(0);
-  M5Cardputer.Power.deepSleep();
+  // Veille logicielle reveillable par n importe quelle touche ou G0
+  enterStandby();
 }
 
 String CardSystem::sysInfoLine() {

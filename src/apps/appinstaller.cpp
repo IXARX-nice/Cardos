@@ -3,6 +3,7 @@
 #include "core/capp_fs.h"
 #include "core/storage.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/audio.h"
 #include "config.h"
 #include <SD.h>
@@ -149,7 +150,7 @@ private:
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString("Carte SD absente", scrW() / 2, CONTENT_Y + 42);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Inserez une SD avec /cardos/download", scrW() / 2, CONTENT_Y + 62);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString("SD:/cardos/download ?", scrW() / 2, CONTENT_Y + 62);
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -160,14 +161,14 @@ private:
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString("Aucun paquet .capp", scrW() / 2, CONTENT_Y + 42);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Telechargez via Store ou copiez", scrW() / 2, CONTENT_Y + 60);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString("Store ou /cardos/download", scrW() / 2, CONTENT_Y + 60);
       CANVAS->drawString("dans /cardos/download/", scrW() / 2, CONTENT_Y + 74);
       CANVAS->setTextDatum(top_left);
       return;
     }
     _scroll = drawMenuList(6, CONTENT_Y + 18, scrW() - 12, 18, _pkgs, _sel, _scroll, t.primary, 13);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("ENT=Apercu  r=Actualiser  Del=Suppr", 8, scrH() - 11);
+    drawFooterBar("ENT:Apercu  r:Maj  DEL:Suppr");
   }
 
   void drawPreview() {
@@ -209,7 +210,7 @@ private:
       CANVAS->drawString(buf, 14, CONTENT_Y + 83);
     }
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("ENT:Installer  d:Suppr  ESC:Retour");
+    drawFooterBar(tr(StrId::FTR_INSTALLER));
   }
 
   void drawSuccess() {
@@ -224,9 +225,9 @@ private:
     CANVAS->setTextColor(t.text);
     CANVAS->drawString(_manifest.name.c_str(), scrW() / 2, CONTENT_Y + 48);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("Ajoutee dans /cardos/application/", scrW() / 2, CONTENT_Y + 66);
+    CANVAS->setFont(&fonts::Font0); CANVAS->drawString("/cardos/application/", scrW() / 2, CONTENT_Y + 66);
     CANVAS->setTextDatum(top_left);
-    drawFooterBar("ENT:Lancer  d:Suppr  ESC:Fin");
+    drawFooterBar(tr(StrId::FTR_APPS_MGR));
   }
 };
 

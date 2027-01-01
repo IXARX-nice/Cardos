@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/audio.h"
 #include <IRremoteESP8266.h>
@@ -186,7 +187,7 @@ private:
       for (auto& b : BRANDS) labels.push_back(b.name);
       labels.push_back("[TV-B-Gone] extinction universelle (g)");
       _scroll = drawMenuList(4, y0, scrW() - 8, 12, labels, _sel, _scroll, t.primaryContainer, 14);
-      drawFooterBar("TX seul GPIO44  ENT:Envoyer");
+      drawFooterBar(tr(StrId::FTR_IR_TX));
     } else if (_mode == Mode::Files) {
       std::vector<String> labels;
       for (auto& f : _files) labels.push_back(f.name);

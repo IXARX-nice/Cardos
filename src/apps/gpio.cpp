@@ -103,7 +103,7 @@ private:
     CANVAS->setTextDatum(top_left);
     if (_tab == 0) {
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Port Grove G1/G2 — Entree rescanner", 8, y0);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString("Grove G1/G2 — ENT:Scan", 8, y0);
       CANVAS->setTextColor(t.text);
       int x = 8, y = y0 + 14;
       char buf[8];
@@ -159,7 +159,7 @@ private:
       drawFooterBar("< >:+/-1  H/B:+/-16  Shift:x8");
     } else {
       CANVAS->setTextColor(t.accent);
-      CANVAS->drawString("UART EXT TX=G13 RX=G15 @115200 — " + String(_rxCount) + " octets recus", 8, y0);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString("UART G13/G15 115200 RX:" + String(_rxCount), 8, y0);
       CANVAS->setTextColor(t.text);
       // Derniers caracteres recus (bas de buffer)
       String tail = _rxBuf;

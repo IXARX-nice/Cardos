@@ -4,6 +4,7 @@
 #include "core/storage.h"
 #include "core/system.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/audio.h"
 #include "config.h"
 #include <WiFi.h>
@@ -306,7 +307,7 @@ private:
       CANVAS->setFont(&fonts::Font2);
       CANVAS->setTextDatum(middle_center);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("Aucune app dans cette categorie", scrW() / 2, CONTENT_Y + 56);
+      CANVAS->setFont(&fonts::Font0); CANVAS->drawString(tr(StrId::EMPTY), scrW() / 2, CONTENT_Y + 56);
       CANVAS->setTextDatum(top_left);
       return;
     }
@@ -355,7 +356,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(_dlMsg.length() > 0 ? t.ok : t.sub);
     if (_dlMsg.length() > 0) drawFooterBar(_dlMsg.c_str(), t.primary);
-    else drawFooterBar("ENT:Telech.  Tab:Cat  r:Maj");
+    else drawFooterBar(tr(StrId::FTR_STORE));
   }
 };
 

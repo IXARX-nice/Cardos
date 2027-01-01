@@ -26,6 +26,15 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
 | 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
 
+## 🆕 Nouveautés v1.6.0
+- **Logos vectoriels Material You** : chaque application native (25 apps) dispose désormais de sa propre icône vectorielle géométrique épurée dans le launcher (plus une icône modulaire dédiée pour les paquets `.capp`).
+- **Multilingue complet (Français / English / Italiano)** : moteur `i18n` statique zéro-allocation traduisant tout l'OS, **sélecteur de langue au premier démarrage** avec drapeaux vectoriels, et changement instantané dans **Paramètres → Langue**.
+- **Barre de statut corrigée** : le titre de l'OS ou de l'application est décalé dynamiquement après la largeur réelle de l'heure (`+12 px`) et tronqué avant les icônes de télémétrie.
+- **Cycle Dim → Extinction 5 s & Veille réveillable** : 5 secondes après l'activation de la veille HUD, l'écran s'éteint complètement ; idem pour **Veille** dans `G0`. **N'importe quelle touche ou `G0`** rallume l'écran sans déclencher d'action parasite.
+- **Veille HUD redessinée** : ligne `BAT XX%` et statut Wi-Fi présentés dans une pilule centrée avec icône batterie vectorielle.
+- **Aperçu des Paramètres nettoyé** : suppression du doublon `< / > ajuster` + badge `< >` sur les curseurs.
+- **Audit global des textes (`240×135`)** : correction des derniers textes trop longs dans `Installer`, `GPIO`, `Store`, `Sécurité` et les barres d'aide.
+
 ## 🆕 Nouveautés v1.5.0
 - **Menu rapide G0 & barres d'aide corrigés (`drawFooterBar`)** : plus aucun chevauchement de texte ! Labels compacts `Font0` dans G0 (5×2 tuiles + espace propre `G0  Rapide` + bandeau `Taches`) et barre d'aide opaque `12 px` standardisée sur toutes les apps.
 - **Audio & Microphone ES8311 entièrement refondus** : intégration du correctif matériel **Cardputer ADV `GPIO46` (`ASDOUT`)** (évite les échantillons plats `0xFFFF`/`0xFFF8`), double-buffer synchronisé (`isRecording()`), filtre DC, détection de saturation/flatline, délais de stabilisation ES8311 lors des bascules Speaker ↔ Mic et streaming WAV triple-buffer sans bip parasite.

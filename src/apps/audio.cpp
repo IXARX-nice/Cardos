@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/system.h"
@@ -30,7 +31,7 @@ static void putLe32(uint8_t* p, uint32_t v) {
 
 class AudioApp : public AppBase {
 public:
-  const char* title() const override { return "Audio"; }
+  const char* title() const override { return tr(StrId::APP_AUDIO); }
   bool wantsEsc() const override { return !_recording; }
   bool wantsTextInput() const override { return _tab == 1 || _tab == 2; }
 
@@ -410,7 +411,7 @@ private:
   void draw() {
     const Theme& t = th();
     clearBg();
-    static const char* const TABS[4] = {"Dicta.", "Piano", "Rythme", "Ecouter"};
+    const char* TABS[4] = {tr(StrId::AUD_TAB_REC), tr(StrId::AUD_TAB_PIANO), tr(StrId::AUD_TAB_DRUM), tr(StrId::AUD_TAB_PLAY)};
     drawTabBar(TABS, 4, _tab, CONTENT_Y + 1);
     int y0 = CONTENT_Y + 20;
 
@@ -428,12 +429,12 @@ private:
         CANVAS->drawString(buf, scrW() / 2 + 6, y0 + 20);
       } else {
         CANVAS->setTextColor(t.text);
-        CANVAS->drawString("Dictaphone pret", scrW() / 2, y0 + 20);
+        CANVAS->drawString(tr(StrId::AUD_READY), scrW() / 2, y0 + 20);
       }
       CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(_flatWarn ? t.amber : (_clipped ? t.danger : t.sub));
-      const char* st = _flatWarn ? "Signal plat! Verifiez micro ES8311"
-                     : (_clipped ? "Saturation! Eloignez un peu la voix"
+      const char* st = _flatWarn ? tr(StrId::AUD_FLAT_WARN)
+                     : (_clipped ? tr(StrId::AUD_CLIP_WARN)
                      : "16kHz PCM mono -> /cardos/music");
       CANVAS->drawString(st, scrW() / 2, y0 + 38);
       float frac = _recording ? min(1.f, _vuLevel / 18000.f) : 0.f;
@@ -444,7 +445,7 @@ private:
       CANVAS->setTextColor(t.sub);
       CANVAS->drawString(inf, scrW() / 2, y0 + 61);
       CANVAS->setTextDatum(top_left);
-      drawFooterBar(_recording ? "ENT/ESC:Arreter & sauver" : "ENT:Enregistrer  Tab:Onglet");
+      drawFooterBar(_recording ? tr(StrId::AUD_FOOTER_REC_ON) : tr(StrId::AUD_FOOTER_REC_IDLE));
     } else if (_tab == 1) {
       static const char* const WAVE_NAMES[4] = {"Sine", "Square", "Saw", "Noise"};
       CANVAS->setFont(&fonts::Font0);
@@ -488,7 +489,7 @@ private:
         CANVAS->drawString(kb, x + bw / 2, wy + bh - 2);
       }
       CANVAS->setTextDatum(top_left);
-      drawFooterBar("a-;:Blanches  wetyuop:Noires");
+      drawFooterBar(tr(StrId::AUD_FOOTER_PIANO));
     } else if (_tab == 2) {
       CANVAS->setFont(&fonts::Font0);
       char hdr[32];
@@ -515,7 +516,7 @@ private:
           CANVAS->fillRoundRect(x, sy + r * 14, 11, 11, 3, bg);
         }
       }
-      drawFooterBar("ENT:Play/Stop  1-4:Pads  Tab:Onglet");
+      drawFooterBar(tr(StrId::AUD_FOOTER_DRUM));
     } else {
       std::vector<String> labels;
       for (size_t i = 0; i < _wavs.size(); i++) {

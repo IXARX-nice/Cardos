@@ -1,4 +1,5 @@
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/system.h"
 #include "core/wifi_mgr.h"
 #include "core/storage.h"
@@ -151,9 +152,13 @@ void drawStatusBar(const char* title) {
     }
   }
 
-  // Titre tronque proprement entre l'horloge et la telemetrie
-  int titleX = 40;
-  CANVAS->fillCircle(titleX - 4, STATUS_H / 2, 1, t.primary);
+  // Titre decale dynamiquement (+12 px apres la largeur reelle de l'heure)
+  CANVAS->setFont(&fonts::Font2);
+  int clockW = CANVAS->textWidth(clockBuf);
+  int titleX = 6 + clockW + 12;
+  if (titleX < rx - 24) {
+    CANVAS->fillCircle(titleX - 5, STATUS_H / 2, 1, t.primary);
+  }
   int maxTitleW = rx - titleX - 4;
   if (maxTitleW > 18 && title) {
     char tbuf[32];
@@ -489,11 +494,11 @@ void TextPrompt::draw() {
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(top_left);
   drawBadge(x + 10, y + h - 16, "ENT", t.primaryContainer, t.onPrimaryContainer);
-  CANVAS->drawString("OK", x + 36, y + h - 15);
+  CANVAS->drawString(tr(StrId::OK), x + 36, y + h - 15);
   drawBadge(x + 62, y + h - 16, "ESC", t.surfaceContainer, t.sub);
-  CANVAS->drawString("Annuler", x + 89, y + h - 15);
+  CANVAS->drawString(tr(StrId::CANCEL), x + 89, y + h - 15);
   drawBadge(x + 146, y + h - 16, "DEL", t.surfaceContainer, t.sub);
-  CANVAS->drawString("Eff.", x + 173, y + h - 15);
+  CANVAS->drawString(tr(StrId::DELETE_WORD), x + 173, y + h - 15);
   CANVAS->setTextDatum(top_left);
 }
 

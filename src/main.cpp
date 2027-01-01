@@ -5,6 +5,7 @@
 #include "config.h"
 #include "core/ui.h"
 #include "core/system.h"
+#include "core/i18n.h"
 #include "core/wifi_mgr.h"
 #include "core/audio.h"
 #include "core/storage.h"
@@ -103,26 +104,135 @@ static void bootSplash() {
 
 static void drawHudScreensaver() {
   const Theme& t = SYS.theme();
+  int w = scrW(), h = scrH();
   CANVAS->fillScreen(0x000000);
-  // Subtle accent bar top
-  CANVAS->fillRoundRect(scrW() / 2 - 22, 10, 44, 3, 2, mixColor(0x000000, t.primary, 0.55f));
+
+  // Barre d'accent fine en haut (Material You)
+  CANVAS->fillRoundRect(w / 2 - 20, 10, 40, 3, 2, mixColor(0x000000, t.primary, 0.55f));
+
+  // Grande horloge centrale
   CANVAS->setFont(&fonts::FreeSansBold24pt7b);
   CANVAS->setTextDatum(middle_center);
-  CANVAS->setTextColor(mixColor(0x000000, t.primary, 0.85f));
+  CANVAS->setTextColor(mixColor(0x000000, t.primary, 0.88f));
   String ts = SYS.clockValid() ? SYS.timeStr() : String("--:--");
-  CANVAS->drawString(ts.c_str(), scrW() / 2, 54);
-  CANVAS->setFont(&fonts::Font2);
-  CANVAS->setTextColor(mixColor(0x000000, t.sub, 0.80f));
-  String info = SYS.clockValid() ? SYS.dateStr() : String("CardOS ADV");
-  CANVAS->drawString(info.c_str(), scrW() / 2, 86);
+  CANVAS->drawString(ts.c_str(), w / 2, 52);
+
+  // Date discrete
+  CANVAS->setFont(&fonts::Font0);
+  CANVAS->setTextColor(mixColor(0x000000, t.sub, 0.78f));
+  String dt = SYS.clockValid() ? SYS.dateStr() : String("CardOS ADV");
+  CANVAS->drawString(dt.c_str(), w / 2, 82);
+
+  // Ligne inferieure BAT XX% + statut Wi-Fi entierement refaite (pilule centree nette)
   int lvl = SYS.batteryLevel();
-  char bat[24];
-  snprintf(bat, sizeof(bat), "BAT %d%%  %s", lvl < 0 ? 0 : lvl,
-           WIFI_MGR.isConnected() ? "Wi-Fi OK" : "Hors ligne");
-  CANVAS->fillRoundRect(scrW() / 2 - 58, 102, 116, 16, 8, 0x10141A);
-  CANVAS->setTextColor(t.sub);
-  CANVAS->drawString(bat, scrW() / 2, 110);
+  if (lvl < 0) lvl = 0;
+  bool chg = SYS.charging();
+  int pw = 156, ph = 18;
+  int px = (w - pw) / 2;
+  int py = h - 30;
+  CANVAS->fillRoundRect(px, py, pw, ph, 9, 0x0E1218);
+  CANVAS->drawRoundRect(px, py, pw, ph, 9, mixColor(0x0E1218, t.outlineVariant, 0.65f));
+
+  // Mini icone batterie vectorielle
+  int bx = px + 10, by = py + 5;
+  uint32_t bc = chg ? t.ok : (lvl <= 15 ? t.danger : t.primary);
+  CANVAS->drawRoundRect(bx, by, 13, 8, 2, bc);
+  CANVAS->fillRect(bx + 13, by + 2, 2, 4, bc);
+  int fw = (lvl * 9) / 100;
+  if (fw < 1 && lvl > 0) fw = 1;
+  if (fw > 0) CANVAS->fillRect(bx + 2, by + 2, fw, 4, bc);
+
+  char batStr[16];
+  snprintf(batStr, sizeof(batStr), chg ? "BAT %d%%+" : "BAT %d%%", lvl);
+  CANVAS->setFont(&fonts::Font0);
+  CANVAS->setTextDatum(middle_left);
+  CANVAS->setTextColor(mixColor(0x000000, t.text, 0.88f));
+  CANVAS->drawString(batStr, bx + 18, py + ph / 2);
+
+  // Separateur vertical discret + statut reseau
+  int sx = px + pw / 2 + 4;
+  CANVAS->fillRect(sx, py + 5, 1, ph - 10, mixColor(0x0E1218, t.outlineVariant, 0.85f));
+  bool wOk = WIFI_MGR.isConnected();
+  CANVAS->fillCircle(sx + 8, py + ph / 2, 2, wOk ? t.ok : t.sub);
+  CANVAS->setTextColor(wOk ? t.ok : mixColor(0x000000, t.sub, 0.82f));
+  CANVAS->drawString(wOk ? tr(StrId::WIFI_OK) : tr(StrId::OFFLINE), sx + 14, py + ph / 2);
+
   CANVAS->setTextDatum(top_left);
+}
+
+static void drawLangFlag(int x, int y, int langIdx) {
+  if (langIdx == 0) { // FR
+    CANVAS->fillRect(x, y, 6, 12, 0x0055A4);
+    CANVAS->fillRect(x + 6, y, 6, 12, 0xFFFFFF);
+    CANVAS->fillRect(x + 12, y, 6, 12, 0xEF4135);
+  } else if (langIdx == 1) { // EN
+    CANVAS->fillRect(x, y, 18, 12, 0x012169);
+    CANVAS->fillRect(x + 7, y, 4, 12, 0xFFFFFF);
+    CANVAS->fillRect(x, y + 4, 18, 4, 0xFFFFFF);
+    CANVAS->fillRect(x + 8, y, 2, 12, 0xC8102E);
+    CANVAS->fillRect(x, y + 5, 18, 2, 0xC8102E);
+  } else { // IT
+    CANVAS->fillRect(x, y, 6, 12, 0x009246);
+    CANVAS->fillRect(x + 6, y, 6, 12, 0xFFFFFF);
+    CANVAS->fillRect(x + 12, y, 6, 12, 0xCE2B37);
+  }
+  CANVAS->drawRect(x, y, 18, 12, 0x475569);
+}
+
+static void waitForLanguageSelection() {
+  int sel = (int)SYS.lang();
+  InputState tmp;
+  resetInputEdges();
+  while (true) {
+    M5Cardputer.update();
+    bool g0 = M5Cardputer.BtnA.wasClicked();
+    pollInput(tmp, false, g0);
+    if (tmp.pUp || tmp.pLeft)    { sel = (sel + 2) % 3; AudioFX::navTick(); }
+    if (tmp.pDown || tmp.pRight) { sel = (sel + 1) % 3; AudioFX::navTick(); }
+    if (tmp.pEnter || tmp.pSpace || g0) {
+      SYS.setLang((Lang)sel, true);
+      AudioFX::ok();
+      break;
+    }
+
+    const Theme& t = SYS.theme();
+    int w = scrW(), h = scrH();
+    CANVAS->fillScreen(t.surfaceContainerLowest);
+    cardOutlined(14, 10, w - 28, h - 20, t.surfaceContainer, t.primary, Shape::CARD);
+
+    CANVAS->setFont(&fonts::Font0);
+    CANVAS->setTextColor(t.primary);
+    CANVAS->setTextDatum(middle_center);
+    CANVAS->drawString("Langue / Language / Lingua", w / 2, 22);
+
+    static const char* const NAMES[3] = {"Francais", "English", "Italiano"};
+    for (int i = 0; i < 3; i++) {
+      int ry = 35 + i * 22;
+      bool isSel = (i == sel);
+      CANVAS->fillRoundRect(26, ry, w - 52, 18, 6, isSel ? t.primaryContainer : t.surfaceContainerHigh);
+      CANVAS->drawRoundRect(26, ry, w - 52, 18, 6, isSel ? t.primary : t.outlineVariant);
+      drawLangFlag(34, ry + 3, i);
+      CANVAS->setFont(&fonts::Font2);
+      CANVAS->setTextColor(isSel ? t.onPrimaryContainer : t.text);
+      CANVAS->setTextDatum(middle_left);
+      CANVAS->drawString(NAMES[i], 60, ry + 9);
+      if (isSel) {
+        CANVAS->setFont(&fonts::Font0);
+        CANVAS->setTextColor(t.primary);
+        CANVAS->setTextDatum(middle_right);
+        CANVAS->drawString("OK", w - 34, ry + 9);
+      }
+    }
+
+    CANVAS->setFont(&fonts::Font0);
+    CANVAS->setTextColor(t.sub);
+    CANVAS->setTextDatum(middle_center);
+    CANVAS->drawString(trFor((Lang)sel, StrId::LANG_PICK_HINT), w / 2, h - 18);
+    CANVAS->setTextDatum(top_left);
+    CANVAS->pushSprite(0, 0);
+    delay(20);
+  }
+  resetInputEdges();
 }
 
 static void drawNoSdScreen(bool checking) {
@@ -142,19 +252,19 @@ static void drawNoSdScreen(bool checking) {
   CANVAS->setFont(&fonts::FreeSansBold9pt7b);
   CANVAS->setTextColor(t.danger);
   CANVAS->setTextDatum(middle_center);
-  CANVAS->drawString("Carte SD non detectee", w / 2, 57);
+  CANVAS->drawString(tr(StrId::NO_SD_TITLE), w / 2, 57);
 
   CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
-  CANVAS->drawString("Inserez une microSD (FAT32) pour", w / 2, 74);
-  CANVAS->drawString("charger /cardos/ et vos reglages.", w / 2, 85);
+  CANVAS->drawString(tr(StrId::NO_SD_LINE1), w / 2, 74);
+  CANVAS->drawString(tr(StrId::NO_SD_LINE2), w / 2, 85);
 
   CANVAS->fillRoundRect(w / 2 - 74, 96, 148, 16, 8, checking ? t.surfaceContainerHighest : t.primary);
   CANVAS->setTextColor(checking ? t.sub : t.onPrimary);
-  CANVAS->drawString(checking ? "Detection SD..." : "ENT / G0 : Reessayer", w / 2, 104);
+  CANVAS->drawString(checking ? tr(StrId::NO_SD_CHECKING) : tr(StrId::NO_SD_RETRY), w / 2, 104);
 
   CANVAS->setTextColor(t.sub);
-  CANVAS->drawString("r : Redemarrer", w / 2, 118);
+  CANVAS->drawString(tr(StrId::NO_SD_REBOOT), w / 2, 118);
   CANVAS->setTextDatum(top_left);
   CANVAS->pushSprite(0, 0);
 }
@@ -202,6 +312,9 @@ void setup() {
   if (!STO.sdOk) {
     waitForSdCard();
   }
+  if (!SYS.s.langChosen) {
+    waitForLanguageSelection();
+  }
   SYS.rebuildTheme();
   SYS.startBootWifi();
   REGISTRY.begin();
@@ -221,13 +334,33 @@ void loop() {
 
   bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
                          g_in.pEnter || g_in.pEsc || g_in.pTab || g_in.pShiftTab ||
-                         g_in.pBackspace || g_in.pDel || g_in.pSpace || g_in.pPaneSwitch;
+                         g_in.pBackspace || g_in.pDel || g_in.pSpace || g_in.pPaneSwitch ||
+                         g_in.chars.length() > 0;
+  // Reveil uniquement sans action parasite depuis Dim HUD ou Ecran Eteint
+  if (SYS.isDimmed() || SYS.isSleeping()) {
+    SYS.tickTimers();
+    SYS.tickBootWifi();
+    if (anyUserActivity) {
+      SYS.wakeScreen();
+      g_in.consumeNav();
+      resetInputEdges();
+      delay(20);
+      return;
+    }
+    SYS.updateDim();
+    if (SYS.isDimmed() && SYS.s.hudScreensaver && !SYS.s.torch) {
+      drawHudScreensaver();
+      CANVAS->pushSprite(0, 0);
+      delay(45);
+    } else {
+      delay(35);
+    }
+    return;
+  }
   if (anyUserActivity) SYS.notifyActivity();
-
   SYS.updateDim();
   SYS.tickTimers();
   SYS.tickBootWifi();
-
   if (g0Clicked) {
     g_quick.toggle();
     g_in.consumeNav();
@@ -261,9 +394,10 @@ void loop() {
         g_quick.snapClosed();
         break;
       case QuickAction::Sleep:
-        TASKS.closeAll();
-        SYS.deepSleep();
-        break;
+        g_quick.snapClosed();
+        SYS.enterStandby();
+        resetInputEdges();
+        return;
       case QuickAction::Reboot:
         TASKS.closeAll();
         SYS.reboot();
@@ -278,7 +412,7 @@ void loop() {
         drawStatusBar("CardOS ADV");
       } else {
         clearBg();
-        if (!curApp->fullscreen()) drawStatusBar(curApp->title());
+        if (!curApp->fullscreen()) drawStatusBar(TASKS.activeId().length() ? appDisplayName(TASKS.activeId().c_str(), curApp->title()) : curApp->title());
       }
       g_quick.draw();
       drawToast(in.dt);
@@ -291,13 +425,7 @@ void loop() {
     g_quick.tickAnim(in.dt);
   }
 
-  // --- Ecran de veille HUD (style NucleoOS) ---
-  if (SYS.isDimmed() && SYS.s.hudScreensaver && !g_quick.active && !SYS.s.torch) {
-    drawHudScreensaver();
-    CANVAS->pushSprite(0, 0);
-    delay(40);
-    return;
-  }
+
 
   // --- Lampe torche ---
   if (SYS.s.torch) {
@@ -305,7 +433,7 @@ void loop() {
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(0x555555);
     CANVAS->setTextDatum(bottom_center);
-    CANVAS->drawString("TORCHE — G0 pour le menu", scrW() / 2, scrH() - 5);
+    CANVAS->drawString(tr(StrId::FTR_TORCH), scrW() / 2, scrH() - 5);
     CANVAS->setTextDatum(top_left);
     CANVAS->pushSprite(0, 0);
     delay(24);
@@ -341,10 +469,10 @@ void loop() {
           g_launcher->draw();
           drawStatusBar("CardOS ADV");
         } else if (!curApp->fullscreen()) {
-          drawStatusBar(curApp->title());
+          drawStatusBar(TASKS.activeId().length() ? appDisplayName(TASKS.activeId().c_str(), curApp->title()) : curApp->title());
         }
       } else if (curApp && !curApp->fullscreen()) {
-        drawStatusBar(curApp->title());
+        drawStatusBar(TASKS.activeId().length() ? appDisplayName(TASKS.activeId().c_str(), curApp->title()) : curApp->title());
       }
     }
   } else {

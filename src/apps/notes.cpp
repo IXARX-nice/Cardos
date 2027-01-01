@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/audio.h"
 #include <vector>
@@ -218,7 +219,7 @@ private:
     _scroll = drawMenuList(4, CONTENT_Y + 13, scrW() - 8, 13, names, _sel, _scroll, t.primaryContainer, 14);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    drawFooterBar("ENT:Editer  n:Nouv  DEL:Suppr");
+    drawFooterBar(tr(StrId::FTR_NOTES_LIST));
     CANVAS->setTextDatum(top_left);
   }
 
@@ -287,7 +288,7 @@ private:
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
     CANVAS->setTextDatum(bottom_left);
-    drawFooterBar("ESC:Sauver+Retour  ^S:Sauver");
+    drawFooterBar(tr(StrId::FTR_NOTES_EDIT));
     CANVAS->setTextDatum(top_left);
   }
 };

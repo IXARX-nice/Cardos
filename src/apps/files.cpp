@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/audio.h"
 #include "core/system.h"
@@ -482,7 +483,7 @@ private:
         s = (nl < 0) ? "" : s.substring(nl + 1);
       }
       CANVAS->setTextColor(t.sub);
-      drawFooterBar("ESC/ENT:Retour");
+      drawFooterBar(tr(StrId::FTR_ESC_ENT_BACK));
       return;
     }
 
@@ -496,7 +497,7 @@ private:
     if (names.empty()) names.push_back("(dossier vide — touche m)");
     _scroll = drawMenuList(4, CONTENT_Y + 16, scrW() - 8, 13, names, _sel, _scroll,
                            t.primaryContainer, 14);
-    drawFooterBar("m:Actions  Tab:SD/LFS  n:Nouv");
+    drawFooterBar(tr(StrId::FTR_FILES_BROWSE));
   }
 };
 

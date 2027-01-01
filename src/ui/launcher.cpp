@@ -1,4 +1,6 @@
 #include "ui/launcher.h"
+#include "ui/appicons.h"
+#include "core/i18n.h"
 #include "core/taskmgr.h"
 #include "core/ui.h"
 #include "core/system.h"
@@ -44,6 +46,7 @@ void Launcher::buildFiltered(std::vector<int>& out) const {
   const char* q = _query.c_str();
   for (size_t i = 0; i < apps.size(); i++) {
     if (!_searching || _query.length() == 0 ||
+        matchInsensitive(appDisplayName(apps[i].manifest.id.c_str(), apps[i].manifest.name.c_str()), q) ||
         matchInsensitive(apps[i].manifest.name.c_str(), q) ||
         matchInsensitive(apps[i].manifest.id.c_str(), q) ||
         matchInsensitive(apps[i].manifest.category.c_str(), q)) {
@@ -69,7 +72,7 @@ void Launcher::setReorderMode(bool on) {
   if (on) {
     _searching = false;
     _query = "";
-    toast("Disposer: ENT=Saisir  ESC=Fin", 2000);
+    toast(tr(StrId::LAUNCHER_REORDER_HINT), 2000);
   }
 }
 
@@ -163,7 +166,7 @@ int Launcher::update(const InputState& in) {
     if (in.pEsc) {
       _reorder = false;
       _grabbed = false;
-      toast("Disposition sauvee", 1200);
+      toast(tr(StrId::LAUNCHER_ORDER_SAVED), 1200);
       AudioFX::ok();
       return -1;
     }
@@ -172,7 +175,7 @@ int Launcher::update(const InputState& in) {
       _grabbed = false;
       _sel = 0;
       _page = 0;
-      toast("Ordre par defaut", 1200);
+      toast(tr(StrId::LAUNCHER_ORDER_RESET), 1200);
       AudioFX::notify();
       return -1;
     }
@@ -315,12 +318,12 @@ void Launcher::draw() {
   } else {
     CANVAS->fillRect(8, CONTENT_Y + 4, 3, 9, _reorder ? t.amber : t.primary);
     CANVAS->setTextColor(_reorder ? t.amber : t.text);
-    CANVAS->drawString(_reorder ? "DEPLACER" : "APPS", 15, CONTENT_Y + 9);
+    CANVAS->drawString(_reorder ? tr(StrId::LAUNCHER_MOVE) : tr(StrId::LAUNCHER_APPS), 15, CONTENT_Y + 9);
 
     if (n > 0) {
       int realIdx = filt[(size_t)_sel];
       char sub[32];
-      truncateText(apps[(size_t)realIdx].manifest.name.c_str(), 96, sub, sizeof(sub));
+      truncateText(appDisplayName(apps[(size_t)realIdx].manifest.id.c_str(), apps[(size_t)realIdx].manifest.name.c_str()), 92, sub, sizeof(sub));
       CANVAS->setTextColor(_reorder ? t.text : t.primary);
       CANVAS->drawString(sub, _reorder ? 74 : 50, CONTENT_Y + 9);
     }
@@ -346,7 +349,7 @@ void Launcher::draw() {
     cardOutlined(20, CONTENT_Y + 28, w - 40, 44, t.surfaceContainer, t.outlineVariant, Shape::CARD);
     CANVAS->setTextDatum(middle_center);
     CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("Aucune app trouvee", w / 2, CONTENT_Y + 50);
+    CANVAS->drawString(tr(StrId::SEARCH_NONE), w / 2, CONTENT_Y + 50);
     CANVAS->setTextDatum(top_left);
     return;
   }
@@ -400,15 +403,15 @@ void Launcher::draw() {
       }
 
       uint32_t badgeBg = sel ? col : mixColor(col, t.surfaceContainerHigh, 0.62f);
-      CANVAS->fillRoundRect(cx + (tileW - 24) / 2, cy + 4, 24, 18, 6, badgeBg);
-      CANVAS->setFont(&fonts::FreeSans9pt7b);
-      CANVAS->setTextColor(sel ? contrastOn(col) : t.text);
-      CANVAS->setTextDatum(middle_center);
-      CANVAS->drawString(ra.manifest.glyph.c_str(), cx + tileW / 2, cy + 13);
+      uint32_t iconFg  = sel ? contrastOn(col) : t.text;
+      CANVAS->fillRoundRect(cx + (tileW - 26) / 2, cy + 3, 26, 20, 6, badgeBg);
+      drawAppIcon(ra.manifest.id.c_str(), cx + tileW / 2, cy + 13, iconFg, badgeBg);
 
-      CANVAS->setFont(&fonts::Font2);
-      truncateText(ra.manifest.name.c_str(), tileW - 4, nmBuf, sizeof(nmBuf));
+      CANVAS->setFont(&fonts::Font0);
+      const char* dispNm = appDisplayName(ra.manifest.id.c_str(), ra.manifest.name.c_str());
+      truncateText(dispNm, tileW - 4, nmBuf, sizeof(nmBuf));
       CANVAS->setTextColor(sel ? t.onPrimaryContainer : t.sub);
+      CANVAS->setTextDatum(middle_center);
       CANVAS->drawString(nmBuf, cx + tileW / 2, cy + tileH - 7);
     }
   }

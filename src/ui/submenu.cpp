@@ -1,4 +1,5 @@
 #include "ui/submenu.h"
+#include "core/i18n.h"
 #include "core/ui.h"
 #include "core/audio.h"
 #include "config.h"
@@ -401,11 +402,13 @@ void SubMenu::draw() {
     if (it.kind == 1) {
       togglePill(rightX + 5, bodyY + 33, it.flag);
       CANVAS->setTextColor(it.flag ? t.ok : t.sub);
-      CANVAS->drawString(it.flag ? "ACTIF" : "INACTIF", rightX + 34, bodyY + 34);
+      CANVAS->drawString(it.flag ? tr(StrId::ACTIVE) : tr(StrId::INACTIVE), rightX + 34, bodyY + 34);
     } else if (it.kind == 2) {
       progressBar(rightX + 5, bodyY + 34, rightW - 12, 7, it.frac, acc);
+      CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(t.sub);
-      CANVAS->drawString("< / > ajuster", rightX + 5, bodyY + 45);
+      CANVAS->drawString(tr(StrId::ADJUST_HINT), rightX + 5, bodyY + 45);
+      CANVAS->setFont(&fonts::Font2);
     }
 
     // Description tronquee sur 2 lignes maximum
@@ -433,31 +436,32 @@ void SubMenu::draw() {
       }
     }
 
-    if (it.shortcut && it.shortcut[0]) {
+    // Evite le doublon sur les sliders (kind == 2 affiche deja "< > Ajuster")
+    if (it.kind != 2 && it.shortcut && it.shortcut[0]) {
       drawBadge(rightX + 5, bodyY + bodyH - 15, it.shortcut, t.primaryContainer, t.onPrimaryContainer);
     }
     CANVAS->clearClipRect();
   }
 
-  // --- Footer compact avec badges de raccourci unifies ---
+  // --- Footer compact Font0 avec badges de raccourci unifies (FR/EN/IT) ---
   int fy = sy + sh - footH;
   CANVAS->drawFastHLine(sx + 2, fy, sw - 4, t.outlineVariant);
-  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextDatum(middle_left);
   int fx = sx + 5;
   drawBadge(fx, fy + 1, "ENT", t.primaryContainer, t.onPrimaryContainer);
-  fx += 28;
+  fx += 26;
   CANVAS->setTextColor(t.sub);
-  CANVAS->drawString("OK", fx, fy + footH / 2 + 1);
-  fx += 20;
+  CANVAS->drawString(tr(StrId::SM_OK), fx, fy + footH / 2 + 1);
+  fx += 18;
   if (_actionCount > 0) {
     drawBadge(fx, fy + 1, "m", t.surfaceContainerHighest, t.primary);
-    fx += 16;
-    CANVAS->drawString("Volet", fx, fy + footH / 2 + 1);
-    fx += 34;
+    fx += 14;
+    CANVAS->drawString(tr(StrId::SM_PANE), fx, fy + footH / 2 + 1);
+    fx += 36;
   }
   drawBadge(fx, fy + 1, "ESC", t.surfaceContainerHighest, t.sub);
-  fx += 28;
-  CANVAS->drawString(_embedded ? "Ret." : "Fermer", fx, fy + footH / 2 + 1);
+  fx += 26;
+  CANVAS->drawString(_embedded ? tr(StrId::SM_BACK) : tr(StrId::SM_CLOSE), fx, fy + footH / 2 + 1);
   CANVAS->setTextDatum(top_left);
 }

@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/storage.h"
 #include "core/audio.h"
 #include "config.h"
@@ -136,7 +137,7 @@ private:
       }
     }
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("n:Nouv  ENT:Cocher  Del:Suppr");
+    drawFooterBar(tr(StrId::FTR_TODO));
   }
 };
 

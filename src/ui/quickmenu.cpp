@@ -1,4 +1,5 @@
 #include "ui/quickmenu.h"
+#include "core/i18n.h"
 #include "core/ui.h"
 #include "core/system.h"
 #include "core/wifi_mgr.h"
@@ -424,13 +425,17 @@ void QuickMenu::drawSection0(int x, int y, int w) {
         drawTileIcon(ti, icx, icy, fg);
       }
 
-      const char* lbl = TILE_LABELS[ti];
+      static const StrId kTileIds[TILE_COUNT] = {
+        StrId::QM_TILE_WIFI, StrId::QM_TILE_BT, StrId::QM_TILE_SOUND, StrId::QM_TILE_TORCH, StrId::QM_TILE_LOCK,
+        StrId::QM_TILE_SHOT, StrId::QM_TILE_HIDE, StrId::QM_TILE_SLEEP, StrId::QM_TILE_REBOOT, StrId::QM_TILE_DIM
+      };
+      const char* lbl = tr(kTileIds[ti]);
       if (ti == 9) {
         if (SYS.s.dimTimeoutSec == 0) snprintf(dimLbl, sizeof(dimLbl), "D:0");
         else snprintf(dimLbl, sizeof(dimLbl), "D:%us", (unsigned)SYS.s.dimTimeoutSec);
         lbl = dimLbl;
       } else if (ti == 2 && SYS.s.silent) {
-        lbl = "Muet";
+        lbl = tr(StrId::QM_TILE_MUTE);
       }
       CANVAS->setFont(&fonts::Font0);
       CANVAS->setTextColor(sel ? t.primary : (on ? t.text : t.sub));
@@ -445,7 +450,7 @@ void QuickMenu::drawSection0(int x, int y, int w) {
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(middle_center);
   char hint[36];
-  snprintf(hint, sizeof(hint), "v Taches (%u) & Services [Tab]", (unsigned)TASKS.totalCount());
+  snprintf(hint, sizeof(hint), tr(StrId::QM_HINT_TASKS), (unsigned)TASKS.totalCount());
   CANVAS->drawString(hint, x + w / 2, y + 114);
   CANVAS->setTextDatum(top_left);
 }
@@ -470,11 +475,11 @@ void QuickMenu::drawSection1(int x, int y, int w) {
   CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextDatum(middle_center);
   CANVAS->setTextColor(s0 ? t.onPrimary : t.text);
-  CANVAS->drawString("Disposer apps", x + 8 + chipW / 2, cy + 7);
+  CANVAS->drawString(tr(StrId::QM_REORDER_APPS), x + 8 + chipW / 2, cy + 7);
 
   CANVAS->fillRoundRect(x + 12 + chipW, cy, chipW, 13, 6, s1 ? t.danger : t.surfaceContainerHighest);
   CANVAS->setTextColor(s1 ? t.surfaceContainerLowest : t.sub);
-  CANVAS->drawString("Tout fermer", x + 12 + chipW + chipW / 2, cy + 7);
+  CANVAS->drawString(tr(StrId::QM_CLOSE_ALL), x + 12 + chipW + chipW / 2, cy + 7);
   CANVAS->setTextDatum(top_left);
   cy += 16;
 
@@ -505,7 +510,7 @@ void QuickMenu::drawSection1(int x, int y, int w) {
       CANVAS->fillRoundRect(x + 11, ry + 3, 6, 6, 2, t.ok);
       CANVAS->setTextColor(sel ? t.primary : t.text);
       CANVAS->drawString(TASKS.activeApp() ? TASKS.activeApp()->title() : "App", x + 21, ry + 3);
-      drawBadge(x + w - 46, ry + 1, "ACTIF", t.ok, contrastOn(t.ok));
+      drawBadge(x + w - 46, ry + 1, tr(StrId::QM_ACTIVE_BADGE), t.ok, contrastOn(t.ok));
     } else if (li < actCount + bgCount) {
       const RunningTask& rt = bgTasks[(size_t)(li - actCount)];
       CANVAS->fillRoundRect(x + 11, ry + 3, 6, 6, 2, rt.color);
@@ -537,7 +542,7 @@ void QuickMenu::drawSection1(int x, int y, int w) {
   CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(middle_center);
-  CANVAS->drawString("ENT:Ouvrir/Toggle  DEL:Fermer", x + w / 2, y + 114);
+  CANVAS->drawString(tr(StrId::QM_FOOTER_TASKS), x + w / 2, y + 114);
   CANVAS->setTextDatum(top_left);
 }
 
@@ -559,7 +564,7 @@ void QuickMenu::draw() {
   CANVAS->setTextColor(t.primary);
   CANVAS->drawString("G0", x + 8, y + 6);
   CANVAS->setTextColor(t.text);
-  CANVAS->drawString(_section == 0 ? "Rapide" : "Taches", x + 31, y + 6);
+  CANVAS->drawString(_section == 0 ? tr(StrId::QM_QUICK) : tr(StrId::QM_TASKS), x + 31, y + 6);
   int lvl = SYS.batteryLevel();
   if (lvl < 0) lvl = 0;
   char info[48];

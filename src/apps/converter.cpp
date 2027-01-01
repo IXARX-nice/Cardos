@@ -1,5 +1,6 @@
 #include "apps/apps.h"
 #include "core/ui.h"
+#include "core/i18n.h"
 #include "core/audio.h"
 #include <stdio.h>
 #include <math.h>
@@ -109,7 +110,7 @@ private:
     }
     CANVAS->setFont(&fonts::Font2);
     CANVAS->setTextColor(t.sub);
-    drawFooterBar("< >:+/-1  H/B:+/-10  Tab:Cat");
+    drawFooterBar(tr(StrId::FTR_CONV));
   }
 };
 

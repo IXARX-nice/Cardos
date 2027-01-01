@@ -2,9 +2,17 @@
 #include <Arduino.h>
 #include <M5Cardputer.h>
 #include "core/theme.h"
+#include "core/i18n.h"
 
-// Etat global du systeme : reglages persistes (NVS), batterie, horloge,
-// minuteurs en arriere-plan, auto-dim ecran, Wi-Fi boot et captures.
+// Etat d'alimentation de l'ecran : Actif -> Dim HUD -> Ecran eteint (5 s apres Dim)
+enum class ScreenPower : uint8_t {
+  Active = 0,
+  DimHud = 1,
+  ScreenOff = 2
+};
+
+// Etat global du systeme : reglages persistes (NVS), langue, batterie, horloge,
+// minuteurs en arriere-plan, auto-dim -> extinction 5 s, veille reveillable.
 struct Settings {
   uint8_t theme = 0;
   uint8_t brightness = 200;
@@ -15,29 +23,27 @@ struct Settings {
   bool btOn = false;
   bool kbdLock = false;
   bool torch = false;
-  int8_t ebookFont = 1;       // 0=petit 1=moyen 2=grand
-  uint8_t dimTimeoutSec = 20; // 0=OFF, 10, 15, 20, 25, 30
-  String wallpaperPath = "";  // ex. "/cardos/wallpapers/fond.bmp"
-  String storeUrl = "";       // vide = STORE_DEFAULT_URL
-  uint8_t m3Style = 0;        // 0..4 (TonalSpot, Vibrant, Expressive, Mono, FruitSalad)
-  bool wallDynamicColor = true; // extrait la seed Material You du fond d'ecran BMP
-  bool hudScreensaver = true;   // horloge HUD type NucleoOS quand dim actif
+  int8_t ebookFont = 1;
+  uint8_t dimTimeoutSec = 20;   // 0=OFF, 10, 15, 20, 25, 30
+  String wallpaperPath = "";
+  String storeUrl = "";
+  uint8_t m3Style = 0;
+  bool wallDynamicColor = true;
+  bool hudScreensaver = true;
+  uint8_t lang = 0;             // 0=FR, 1=EN, 2=IT
+  bool langChosen = false;      // false -> affiche selecteur langue au 1er boot
 };
 
-// Etat persistant des minuteurs / Pomodoro / Alarme (tournent en arriere-plan)
 struct BackgroundTimers {
-  // Alarme HH:MM
   int8_t alarmH = -1;
   int8_t alarmM = -1;
   int16_t alarmFiredMin = -1;
   uint32_t alarmLastBeep = 0;
-  // Minuteur
   int16_t timerSetMin = 5;
   int32_t timerEndMs = -1;
   bool timerRun = false;
   bool timerDone = false;
   uint32_t timerLastBeep = 0;
-  // Pomodoro
   bool pomoWork = true;
   uint16_t pomoCycles = 0;
   int32_t pomoEndMs = -1;
@@ -52,12 +58,16 @@ public:
   void begin();
   void load();
   void save();
+
   const Theme& theme() const { return _activeTheme; }
   void rebuildTheme();
   void setM3Style(uint8_t st);
   void setWallDynamicColor(bool on);
   void setHudScreensaver(bool on);
   uint32_t currentSeed() const { return _seedColor; }
+
+  void setLang(Lang l, bool persist = true);
+  Lang lang() const { return (Lang)(s.lang % (uint8_t)Lang::COUNT); }
 
   void applyBrightness();
   void setBrightness(uint8_t v);
@@ -69,9 +79,13 @@ public:
   void setStoreUrl(const String& url);
   String activeStoreUrl() const;
 
-  // Auto-dim (economie d'ecran entre 10 et 30 s, desactivable)
+  // Cycle Active -> DimHud -> (5 s) -> ScreenOff ; reveil par toute touche ou G0
   void notifyActivity();
-  bool isDimmed() const { return _dimmed; }
+  bool wakeScreen(); // retourne true si l'ecran etait en DimHud ou ScreenOff
+  void enterStandby();
+  ScreenPower powerState() const { return _power; }
+  bool isDimmed() const { return _power == ScreenPower::DimHud; }
+  bool isSleeping() const { return _power == ScreenPower::ScreenOff; }
   void updateDim();
 
   // Radio
@@ -80,28 +94,28 @@ public:
   void startBootWifi();
   void tickBootWifi();
 
-  // Minuteurs / Alarme / Pomodoro en arriere-plan (appele chaque frame)
+  // Minuteurs / Alarme / Pomodoro en arriere-plan
   void tickTimers();
   bool hasActiveTimer() const;
   bool timerBadgeStr(char* out, size_t cap) const;
 
-  // Batterie (ADC G10 via M5.Power)
-  int batteryLevel();          // 0..100, -1 si inconnu
+  // Batterie
+  int batteryLevel();
   int batteryVoltageMv();
   bool charging();
 
-  // Horloge (RTC interne ESP32-S3 + NTP)
-  String timeStr();            // "HH:MM"
-  String dateStr();            // "jj/mm/aaaa"
+  // Horloge
+  String timeStr();
+  String dateStr();
   time_t now();
   bool clockValid();
   bool syncNtp(uint32_t timeoutMs = 8000);
   bool setClock(int hour, int min, int sec = 0);
 
   // Divers
-  bool screenshot(M5Canvas& canvas); // BMP 24bpp sur SD /screenshots
+  bool screenshot(M5Canvas& canvas);
   void reboot();
-  void deepSleep();
+  void deepSleep(); // alias vers enterStandby() (reveil universel)
   String sysInfoLine();
 
 private:
@@ -110,11 +124,12 @@ private:
   uint32_t _batCacheMs = 0;
   bool _batChargingCache = false;
   uint32_t _lastActivityMs = 0;
+  uint32_t _dimStartMs = 0;
   bool _dimmed = false;
+  ScreenPower _power = ScreenPower::Active;
   Theme _activeTheme = {};
   uint32_t _seedColor = 0x4A90E2;
-  // Machine a etats Wi-Fi boot (non-bloquante)
-  uint8_t _bootWifiState = 0; // 0=idle, 1=connecting, 2=done
+  uint8_t _bootWifiState = 0;
   uint32_t _bootWifiStartMs = 0;
 };
 
