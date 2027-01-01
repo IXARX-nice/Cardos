@@ -19,6 +19,9 @@ struct Settings {
   uint8_t dimTimeoutSec = 20; // 0=OFF, 10, 15, 20, 25, 30
   String wallpaperPath = "";  // ex. "/cardos/wallpapers/fond.bmp"
   String storeUrl = "";       // vide = STORE_DEFAULT_URL
+  uint8_t m3Style = 0;        // 0..4 (TonalSpot, Vibrant, Expressive, Mono, FruitSalad)
+  bool wallDynamicColor = true; // extrait la seed Material You du fond d'ecran BMP
+  bool hudScreensaver = true;   // horloge HUD type NucleoOS quand dim actif
 };
 
 // Etat persistant des minuteurs / Pomodoro / Alarme (tournent en arriere-plan)
@@ -49,7 +52,12 @@ public:
   void begin();
   void load();
   void save();
-  const Theme& theme() const { return THEMES[s.theme % THEME_COUNT]; }
+  const Theme& theme() const { return _activeTheme; }
+  void rebuildTheme();
+  void setM3Style(uint8_t st);
+  void setWallDynamicColor(bool on);
+  void setHudScreensaver(bool on);
+  uint32_t currentSeed() const { return _seedColor; }
 
   void applyBrightness();
   void setBrightness(uint8_t v);
@@ -103,6 +111,8 @@ private:
   bool _batChargingCache = false;
   uint32_t _lastActivityMs = 0;
   bool _dimmed = false;
+  Theme _activeTheme = {};
+  uint32_t _seedColor = 0x4A90E2;
   // Machine a etats Wi-Fi boot (non-bloquante)
   uint8_t _bootWifiState = 0; // 0=idle, 1=connecting, 2=done
   uint32_t _bootWifiStartMs = 0;

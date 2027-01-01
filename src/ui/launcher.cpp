@@ -7,6 +7,22 @@
 #include <LittleFS.h>
 #include <math.h>
 #include <stdio.h>
+#include <ctype.h>
+#include <vector>
+
+static bool matchInsensitive(const char* hay, const char* needle) {
+  if (!needle || !needle[0]) return true;
+  if (!hay) return false;
+  for (const char* p = hay; *p; p++) {
+    const char* a = p;
+    const char* b = needle;
+    while (*a && *b && tolower((unsigned char)*a) == tolower((unsigned char)*b)) {
+      a++; b++;
+    }
+    if (!*b) return true;
+  }
+  return false;
+}
 
 void Launcher::ensureAnimInit() {
   if (_animInit) return;
@@ -22,25 +38,47 @@ void Launcher::ensureAnimInit() {
   _animInit = true;
 }
 
+void Launcher::buildFiltered(std::vector<int>& out) const {
+  out.clear();
+  const auto& apps = REGISTRY.visibleApps();
+  const char* q = _query.c_str();
+  for (size_t i = 0; i < apps.size(); i++) {
+    if (!_searching || _query.length() == 0 ||
+        matchInsensitive(apps[i].manifest.name.c_str(), q) ||
+        matchInsensitive(apps[i].manifest.id.c_str(), q) ||
+        matchInsensitive(apps[i].manifest.category.c_str(), q)) {
+      out.push_back((int)i);
+    }
+  }
+}
+
 void Launcher::reset() {
   _sel = 0;
   _page = 0;
   _reorder = false;
   _grabbed = false;
-  _animInit = false;
+  _searching = false;
+  _query = "";
   ensureAnimInit();
+  _pageSpring.snap(0.f);
 }
 
 void Launcher::setReorderMode(bool on) {
   _reorder = on;
   _grabbed = false;
-  if (on) toast("Mode Disposer: ENT=Saisir  ESC=Fin", 2000);
+  if (on) {
+    _searching = false;
+    _query = "";
+    toast("Disposer: ENT=Saisir  ESC=Fin", 2000);
+  }
 }
 
 void Launcher::onFocus() {
   ensureAnimInit();
-  const auto& apps = REGISTRY.visibleApps();
-  if (!apps.empty() && _sel >= (int)apps.size()) _sel = (int)apps.size() - 1;
+  std::vector<int> filt;
+  buildFiltered(filt);
+  int n = (int)filt.size();
+  if (n > 0 && _sel >= n) _sel = n - 1;
   if (_sel < 0) _sel = 0;
   _page = _sel / PER_PAGE;
   _pageSpring.snap(-(float)_page * scrW());
@@ -57,14 +95,65 @@ static bool isRunningInBg(const String& id) {
 int Launcher::update(const InputState& in) {
   ensureAnimInit();
   const auto& apps = REGISTRY.visibleApps();
-  int n = (int)apps.size();
-  if (n <= 0) return -1;
+  if (apps.empty()) return -1;
+
+  // Toggle recherche instantanee (NucleoOS-style) avec 'f' hors mode disposer
+  if (!_reorder && !_searching && in.pressed('f')) {
+    _searching = true;
+    _query = "";
+    _sel = 0;
+    _page = 0;
+    _pageSpring.snap(0.f);
+    AudioFX::click();
+    return -1;
+  }
+
+  // Saisie active dans la barre de recherche
+  if (_searching) {
+    if (in.pEsc) {
+      _searching = false;
+      _query = "";
+      _sel = 0;
+      _page = 0;
+      _pageSpring.snap(0.f);
+      AudioFX::back();
+      return -1;
+    }
+    if (in.pBackspace && _query.length() > 0) {
+      _query.remove(_query.length() - 1);
+      _sel = 0;
+      _page = 0;
+      _pageSpring.snap(0.f);
+      AudioFX::click();
+    }
+    for (size_t i = 0; i < in.chars.length(); i++) {
+      char c = in.chars[i];
+      if (c >= 32 && c < 127 && _query.length() < 16) {
+        _query += c;
+        _sel = 0;
+        _page = 0;
+        _pageSpring.snap(0.f);
+        AudioFX::navTick();
+      }
+    }
+  }
+
+  std::vector<int> filt;
+  buildFiltered(filt);
+  int n = (int)filt.size();
+  if (n <= 0) {
+    if (_searching && in.pEnter) {
+      AudioFX::back();
+    }
+    return -1;
+  }
+
   int pages = (n + PER_PAGE - 1) / PER_PAGE;
   if (_sel < 0) _sel = 0;
   if (_sel >= n) _sel = n - 1;
 
-  // Toggle mode reorganisation avec 'm' / Opt
-  if (in.pPaneSwitch) {
+  // Toggle mode reorganisation avec 'm' / Opt (hors recherche)
+  if (!_searching && in.pPaneSwitch) {
     setReorderMode(!_reorder);
     AudioFX::paneSwitch();
     return -1;
@@ -170,9 +259,16 @@ int Launcher::update(const InputState& in) {
   _focusX.update(in.dt);
   _focusY.update(in.dt);
 
-  if (!_reorder && (in.pEnter || in.pSpace)) {
+  if (!_reorder && (in.pEnter || (!_searching && in.pSpace))) {
+    int realIdx = filt[(size_t)_sel];
+    if (_searching) {
+      _searching = false;
+      _query = "";
+      _sel = 0;
+      _page = 0;
+    }
     AudioFX::ok();
-    return _sel;
+    return realIdx;
   }
   return -1;
 }
@@ -191,7 +287,9 @@ void Launcher::draw() {
   ensureAnimInit();
   const Theme& t = th();
   const auto& apps = REGISTRY.visibleApps();
-  int n = (int)apps.size();
+  std::vector<int> filt;
+  buildFiltered(filt);
+  int n = (int)filt.size();
   int w = scrW();
   int pages = (n > 0) ? ((n + PER_PAGE - 1) / PER_PAGE) : 1;
   if (_sel >= n && n > 0) _sel = n - 1;
@@ -201,20 +299,42 @@ void Launcher::draw() {
   if (!hasWall) {
     CANVAS->fillScreen(t.surfaceContainerLowest);
     CANVAS->fillEllipse(w - 22, 6, 86, 48, mixColor(t.primary, t.surfaceContainerLowest, 0.86f));
-    CANVAS->fillEllipse(24, scrH() + 8, 78, 44, mixColor(t.secondary, t.surfaceContainerLowest, 0.89f));
+    CANVAS->fillEllipse(24, scrH() + 8, 78, 44, mixColor(t.tertiary, t.surfaceContainerLowest, 0.89f));
   }
 
   CANVAS->setFont(&fonts::Font2);
   CANVAS->setTextDatum(middle_left);
-  CANVAS->fillRect(8, CONTENT_Y + 4, 3, 9, _reorder ? t.amber : t.primary);
-  CANVAS->setTextColor(_reorder ? t.amber : t.text);
-  CANVAS->drawString(_reorder ? "DEPLACER" : "APPS", 15, CONTENT_Y + 9);
-  if (n > 0) {
-    char sub[32];
-    truncateText(apps[(size_t)_sel].manifest.name.c_str(), 100, sub, sizeof(sub));
-    CANVAS->setTextColor(_reorder ? t.text : t.primary);
-    CANVAS->drawString(sub, _reorder ? 74 : 50, CONTENT_Y + 9);
+
+  if (_searching) {
+    // Barre de recherche pilule Material You 3
+    CANVAS->fillRoundRect(6, CONTENT_Y + 2, w - 42, 13, 6, t.surfaceContainerHigh);
+    CANVAS->drawRoundRect(6, CONTENT_Y + 2, w - 42, 13, 6, t.primary);
+    String qShow = String("> ") + _query + (((millis() / 350) % 2 == 0) ? "_" : "");
+    CANVAS->setTextColor(t.onSurface);
+    CANVAS->drawString(qShow.c_str(), 12, CONTENT_Y + 9);
+  } else {
+    CANVAS->fillRect(8, CONTENT_Y + 4, 3, 9, _reorder ? t.amber : t.primary);
+    CANVAS->setTextColor(_reorder ? t.amber : t.text);
+    CANVAS->drawString(_reorder ? "DEPLACER" : "APPS", 15, CONTENT_Y + 9);
+
+    if (n > 0) {
+      int realIdx = filt[(size_t)_sel];
+      char sub[32];
+      truncateText(apps[(size_t)realIdx].manifest.name.c_str(), 96, sub, sizeof(sub));
+      CANVAS->setTextColor(_reorder ? t.text : t.primary);
+      CANVAS->drawString(sub, _reorder ? 74 : 50, CONTENT_Y + 9);
+    }
+    if (!_reorder) {
+      // Badge discret pilule 'f' pour recherche rapide
+      CANVAS->fillRoundRect(w - 58, CONTENT_Y + 2, 22, 13, 6, t.surfaceContainerHigh);
+      CANVAS->drawRoundRect(w - 58, CONTENT_Y + 2, 22, 13, 6, t.outlineVariant);
+      CANVAS->setTextDatum(middle_center);
+      CANVAS->setTextColor(t.sub);
+      CANVAS->drawString("f?", w - 47, CONTENT_Y + 9);
+      CANVAS->setTextDatum(middle_left);
+    }
   }
+
   char pg[16];
   snprintf(pg, sizeof(pg), "%d/%d", _page + 1, pages);
   CANVAS->setTextColor(t.sub);
@@ -222,16 +342,28 @@ void Launcher::draw() {
   CANVAS->drawString(pg, w - 8, CONTENT_Y + 9);
   CANVAS->setTextDatum(top_left);
 
+  if (n == 0) {
+    cardOutlined(20, CONTENT_Y + 28, w - 40, 44, t.surfaceContainer, t.outlineVariant, Shape::CARD);
+    CANVAS->setTextDatum(middle_center);
+    CANVAS->setTextColor(t.sub);
+    CANVAS->drawString("Aucune app trouvee", w / 2, CONTENT_Y + 50);
+    CANVAS->setTextDatum(top_left);
+    return;
+  }
+
   const int tileW = 54, tileH = 38, gapX = 5, gapY = 6;
   const int gridW = COLS * tileW + (COLS - 1) * gapX;
   const int x0 = (w - gridW) / 2;
   const int y0 = CONTENT_Y + 18;
+
   CANVAS->setClipRect(0, CONTENT_Y + 15, w, scrH() - CONTENT_Y - 28);
   int pageOffPx = (int)(_pageSpring.value + 0.5f);
+
   if (_pageSpring.settled() && n > 0) {
     int fx = (int)(_focusX.value + 0.5f);
     int fy = (int)(_focusY.value + 0.5f);
-    uint32_t fc = _reorder ? (_grabbed ? t.amber : t.primary) : apps[(size_t)_sel].manifest.color;
+    int realSel = filt[(size_t)_sel];
+    uint32_t fc = _reorder ? (_grabbed ? t.amber : t.primary) : apps[(size_t)realSel].manifest.color;
     CANVAS->fillRoundRect(fx - 2, fy - 2, tileW + 4, tileH + 4, Shape::TILE + 2,
                           mixColor(fc, t.surfaceContainerLowest, 0.55f));
     CANVAS->drawRoundRect(fx - 2, fy - 2, tileW + 4, tileH + 4, Shape::TILE + 2, fc);
@@ -245,17 +377,20 @@ void Launcher::draw() {
     for (int i = 0; i < PER_PAGE; i++) {
       int idx = p * PER_PAGE + i;
       if (idx >= n) break;
+      int realIdx = filt[(size_t)idx];
       int cx = baseX + (i % COLS) * (tileW + gapX);
       int cy = y0 + (i / COLS) * (tileH + gapY);
       bool sel = (idx == _sel);
       if (sel && _reorder && _grabbed) cy += wobble;
-      const RegisteredApp& ra = apps[(size_t)idx];
+
+      const RegisteredApp& ra = apps[(size_t)realIdx];
       uint32_t col = ra.manifest.color;
       uint32_t tileBg = sel ? mixColor(col, t.surfaceContainerHigh, 0.22f)
                             : t.surfaceContainer;
       uint32_t tileBorder = sel ? (_reorder && _grabbed ? t.amber : col) : t.outlineVariant;
       CANVAS->fillRoundRect(cx, cy, tileW, tileH, Shape::TILE, tileBg);
       CANVAS->drawRoundRect(cx, cy, tileW, tileH, Shape::TILE, tileBorder);
+
       // Point vert = app active en arriere-plan ; point accent = app .capp SD
       if (isRunningInBg(String(ra.manifest.id.c_str()))) {
         CANVAS->fillCircle(cx + 6, cy + 6, 2, t.ok);
@@ -263,12 +398,14 @@ void Launcher::draw() {
       if (!ra.isNative) {
         CANVAS->fillCircle(cx + tileW - 5, cy + 5, 2, t.primary);
       }
+
       uint32_t badgeBg = sel ? col : mixColor(col, t.surfaceContainerHigh, 0.62f);
       CANVAS->fillRoundRect(cx + (tileW - 24) / 2, cy + 4, 24, 18, 6, badgeBg);
       CANVAS->setFont(&fonts::FreeSans9pt7b);
       CANVAS->setTextColor(sel ? contrastOn(col) : t.text);
       CANVAS->setTextDatum(middle_center);
       CANVAS->drawString(ra.manifest.glyph.c_str(), cx + tileW / 2, cy + 13);
+
       CANVAS->setFont(&fonts::Font2);
       truncateText(ra.manifest.name.c_str(), tileW - 4, nmBuf, sizeof(nmBuf));
       CANVAS->setTextColor(sel ? t.onPrimaryContainer : t.sub);

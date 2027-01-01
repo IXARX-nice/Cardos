@@ -1,17 +1,21 @@
 #include "core/wavplayer.h"
+#include "core/audio.h"
+#include "core/system.h"
 #include <M5Cardputer.h>
+#include <string.h>
+
+static uint16_t rle16(const uint8_t* p) {
+  return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+static uint32_t rle32(const uint8_t* p) {
+  return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
 
 void WavStreamer::releaseBuffers() {
-  for (int i = 0; i < 2; i++) {
-    if (_buf[i]) {
-      free(_buf[i]);
-      _buf[i] = nullptr;
-    }
+  for (int i = 0; i < NUM_BUFS; i++) {
+    if (_buf[i]) { free(_buf[i]); _buf[i] = nullptr; }
   }
-  if (_u8Tmp) {
-    free(_u8Tmp);
-    _u8Tmp = nullptr;
-  }
+  if (_u8Tmp) { free(_u8Tmp); _u8Tmp = nullptr; }
 }
 
 void WavStreamer::stop() {
@@ -26,29 +30,74 @@ void WavStreamer::stop() {
   releaseBuffers();
 }
 
+// Parse les chunks RIFF/WAVE en streaming (gere LIST/INFO/bext/ID3 de toute taille)
+bool WavStreamer::parseHeaderStream() {
+  _info = {};
+  uint8_t riff[12];
+  if (!_file.seek(0) || _file.read(riff, 12) != 12) return false;
+  if (memcmp(riff, "RIFF", 4) != 0 || memcmp(riff + 8, "WAVE", 4) != 0) return false;
+
+  uint32_t fsize = (uint32_t)_file.size();
+  bool hasFmt = false, hasData = false;
+  uint16_t audioFmt = 0;
+  uint32_t pos = 12;
+
+  for (int iter = 0; iter < 32 && pos + 8 <= fsize; iter++) {
+    if (!_file.seek(pos)) return false;
+    uint8_t ch[8];
+    if (_file.read(ch, 8) != 8) return false;
+    uint32_t csize = rle32(ch + 4);
+    uint32_t body = pos + 8;
+
+    if (memcmp(ch, "fmt ", 4) == 0 && csize >= 16) {
+      uint8_t fb[16];
+      if (_file.read(fb, 16) != 16) return false;
+      audioFmt = rle16(fb + 0);
+      _info.channels = rle16(fb + 2);
+      _info.sampleRate = rle32(fb + 4);
+      _info.byteRate = rle32(fb + 8);
+      _info.bitsPerSample = rle16(fb + 14);
+      hasFmt = true;
+    } else if (memcmp(ch, "data", 4) == 0) {
+      _info.dataOffset = body;
+      _info.dataSize = csize;
+      hasData = true;
+      break;
+    }
+
+    uint32_t step = csize + (csize & 1u);
+    if (body + step < body) return false;
+    pos = body + step;
+  }
+
+  if (!hasFmt || !hasData) return false;
+  if (audioFmt != 1) return false; // PCM non compresse uniquement
+  if (_info.channels != 1 && _info.channels != 2) return false;
+  if (_info.bitsPerSample != 8 && _info.bitsPerSample != 16) return false;
+  if (_info.sampleRate < 4000 || _info.sampleRate > 96000) return false;
+  if (_info.byteRate == 0) {
+    _info.byteRate = _info.sampleRate * _info.channels * (_info.bitsPerSample / 8);
+  }
+  _info.valid = true;
+  return true;
+}
+
 bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
   stop();
   _err = "";
   _channel = channel;
   if (!fs) { _err = "Stockage indispo"; return false; }
-
   _file = fs->open(path.c_str(), "r");
   if (!_file || _file.isDirectory()) {
     if (_file) _file.close();
     _err = "Fichier illisible";
     return false;
   }
-
-  // Lit jusqu'a 256 octets pour trouver les chunks fmt + data (meme avec LIST/INFO)
-  uint8_t hdr[256];
-  size_t hdrLen = _file.read(hdr, sizeof(hdr));
-  if (!CardLogic::parseWavHeader(hdr, hdrLen, _info)) {
+  if (!parseHeaderStream()) {
     _file.close();
     _err = "WAV PCM invalide";
     return false;
   }
-
-  // Borne dataSize a la taille reelle du fichier
   uint32_t fsize = (uint32_t)_file.size();
   if (_info.dataOffset >= fsize) {
     _file.close();
@@ -61,8 +110,7 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
     _info.durationMs = (uint32_t)(((uint64_t)_info.dataSize * 1000ULL) / (uint64_t)_info.byteRate);
   }
 
-  // Alloue les 2 petits buffers de streaming (2 x 2 Ko = 4 Ko)
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < NUM_BUFS; i++) {
     _buf[i] = (int16_t*)malloc(CHUNK_SAMPLES * sizeof(int16_t));
     if (!_buf[i]) {
       _file.close();
@@ -81,7 +129,6 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
     }
   }
 
-  // Place le curseur exactement au debut des donnees PCM
   if (!_file.seek(_info.dataOffset)) {
     _file.close();
     releaseBuffers();
@@ -89,16 +136,19 @@ bool WavStreamer::open(fs::FS* fs, const String& path, int channel) {
     return false;
   }
 
-  // S'assure que le micro est libere (codec ES8311 partage sur l'ADV)
-  if (M5Cardputer.Mic.isEnabled()) M5Cardputer.Mic.end();
-  if (!M5Cardputer.Speaker.isEnabled()) M5Cardputer.Speaker.begin();
+  // Libere le micro ES8311, reactive le HP et restaure le volume !
+  AudioFX::ensureSpeaker();
+  M5Cardputer.Speaker.stop(_channel);
+  if (SYS.s.volume == 0) {
+    _err = "Volume a 0% !";
+  }
 
   _bytesRead = 0;
   _bufIdx = 0;
   _playing = true;
   _startMs = millis();
 
-  // Pre-remplit les 2 slots de la file M5Unified
+  // Pre-remplit 2 slots sur 3 (le 3e reste libre pendant le DMA)
   queueNextChunk();
   if (_bytesRead < _info.dataSize) queueNextChunk();
   if (_bytesRead == 0) {
@@ -118,7 +168,6 @@ bool WavStreamer::queueNextChunk() {
   if (_info.bitsPerSample == 16) {
     size_t wantBytes = CHUNK_SAMPLES * sizeof(int16_t);
     if (wantBytes > rem) wantBytes = rem;
-    // Aligne sur la taille d'un frame (2 octets * nb canaux)
     size_t frameBytes = (size_t)_info.channels * 2u;
     wantBytes = (wantBytes / frameBytes) * frameBytes;
     if (wantBytes == 0) { _bytesRead = _info.dataSize; return false; }
@@ -142,15 +191,17 @@ bool WavStreamer::queueNextChunk() {
   }
 
   if (samples == 0) return false;
+  // M5Unified queue: false = ne stoppe pas le chunk precedent
   bool ok = M5Cardputer.Speaker.playRaw(dst, samples, _info.sampleRate,
                                         _info.channels == 2, 1, _channel, false);
-  if (ok) _bufIdx ^= 1;
+  if (ok) _bufIdx = (_bufIdx + 1) % NUM_BUFS;
   return ok;
 }
 
 bool WavStreamer::update() {
   if (!_playing) return false;
   int q = M5Cardputer.Speaker.isPlaying(_channel);
+  // Maintient 2 chunks en file (avec 3 buffers tournants => zero ecrasement DMA)
   while (q < 2 && _bytesRead < _info.dataSize) {
     if (!queueNextChunk()) break;
     q = M5Cardputer.Speaker.isPlaying(_channel);
@@ -165,12 +216,9 @@ bool WavStreamer::update() {
 float WavStreamer::progress() const {
   if (_info.dataSize == 0) return 0.f;
   float f = (float)_bytesRead / (float)_info.dataSize;
-  if (f < 0.f) f = 0.f;
-  if (f > 1.f) f = 1.f;
-  return f;
+  return f < 0.f ? 0.f : (f > 1.f ? 1.f : f);
 }
 
 uint32_t WavStreamer::elapsedSec() const {
-  if (!_playing) return 0;
-  return (millis() - _startMs) / 1000u;
+  return _playing ? ((millis() - _startMs) / 1000u) : 0u;
 }

@@ -1,9 +1,11 @@
 #include <Arduino.h>
+#include <math.h>
 #include <SD.h>
 #include <M5Cardputer.h>
 #include "config.h"
 #include "core/ui.h"
 #include "core/system.h"
+#include "core/wifi_mgr.h"
 #include "core/audio.h"
 #include "core/storage.h"
 #include "core/input.h"
@@ -44,32 +46,83 @@ static void launchApp(const RegisteredApp& ra) {
 }
 
 static void bootSplash() {
-  const Theme& t = SYS.theme();
   uint32_t t0 = millis();
-  constexpr uint32_t DUR = 900;
+  constexpr uint32_t DUR = 1650;
+  int cx = scrW() / 2;
+  int cy = scrH() / 2;
   while (millis() - t0 < DUR) {
     M5Cardputer.update();
-    float f = (float)(millis() - t0) / (float)DUR;
-    float e = easeOutExpo(f);
-    clearBg();
-    int w = 168, h = 68;
-    int x = (scrW() - w) / 2;
-    int y = (scrH() - h) / 2 - 4 + (int)((1.f - e) * 14.f);
-    CANVAS->fillRoundRect(x, y, w, h, Shape::SHEET, t.surfaceContainerLow);
-    CANVAS->drawRoundRect(x, y, w, h, Shape::SHEET, t.primary);
-    CANVAS->fillRect(x + 14, y, 36, 2, t.primary);
-    CANVAS->setFont(&fonts::FreeSans9pt7b);
-    CANVAS->setTextColor(t.primary);
+    uint32_t el = millis() - t0;
+    float p = (float)el / (float)DUR;
+    float fadeIn = animClamp01(p / 0.28f);
+    float fadeOut = (p > 0.86f) ? animClamp01((1.f - p) / 0.14f) : 1.f;
+    float alpha = easeOutCubic(fadeIn) * fadeOut;
+
+    CANVAS->fillScreen(0x02040A);
+
+    // Halo bleu doux derriere l'anneau (HyperOS 2 mood)
+    CANVAS->fillCircle(cx, cy, 46, mixColor(0x02040A, 0x0B2D6B, 0.35f * alpha));
+    CANVAS->fillCircle(cx, cy, 34, mixColor(0x02040A, 0x1046A8, 0.22f * alpha));
+
+    // Anneau orbital tournant lumineux (trainee comete multi-couches)
+    float head = fmodf(el * 0.34f + easeOutCubic(p) * 180.f, 360.f);
+    CANVAS->drawArc(cx, cy, 41, 38, 0.f, 360.f, mixColor(0x02040A, 0x10213A, alpha));
+    for (int sIdx = 0; sIdx < 7; sIdx++) {
+      float tail = (float)(6 - sIdx) / 6.f;
+      float segStart = head - (7 - sIdx) * 20.f;
+      float segEnd = segStart + 22.f;
+      uint32_t c = mixColor(0x081E47, sIdx >= 5 ? 0x99E6FF : 0x2F8CFF, tail);
+      CANVAS->drawArc(cx, cy, 42, 37, segStart, segEnd, mixColor(0x02040A, c, alpha));
+    }
+    // Contre-arc fin discret
+    CANVAS->drawArc(cx, cy, 33, 32, -head * 0.7f, -head * 0.7f + 70.f,
+                    mixColor(0x02040A, 0x4FC3FF, 0.65f * alpha));
+
+    // Texte central "card.Os" net et epure
+    CANVAS->setFont(&fonts::FreeSansBold12pt7b);
     CANVAS->setTextDatum(middle_center);
-    CANVAS->drawString(CARDOS_NAME, scrW() / 2, y + 22);
-    CANVAS->setFont(&fonts::Font2);
-    CANVAS->setTextColor(t.sub);
-    CANVAS->drawString("v" CARDOS_VERSION "  ESP32-S3  240x135", scrW() / 2, y + 39);
+    uint32_t txtCol = mixColor(0x02040A, 0xF4F8FF, alpha);
+    uint32_t dotCol = mixColor(0x02040A, 0x4DA3FF, alpha);
+    int wLeft = CANVAS->textWidth("card");
+    int wDot = CANVAS->textWidth(".");
+    int wRight = CANVAS->textWidth("Os");
+    int xStart = cx - (wLeft + wDot + wRight) / 2;
+    CANVAS->setTextDatum(middle_left);
+    CANVAS->setTextColor(txtCol);
+    CANVAS->drawString("card", xStart, cy);
+    CANVAS->setTextColor(dotCol);
+    CANVAS->drawString(".", xStart + wLeft, cy);
+    CANVAS->setTextColor(txtCol);
+    CANVAS->drawString("Os", xStart + wLeft + wDot, cy);
     CANVAS->setTextDatum(top_left);
-    progressBar(x + 14, y + h - 13, w - 28, 5, easeOutCubic(f), t.primary);
+
     CANVAS->pushSprite(0, 0);
     delay(16);
   }
+}
+
+static void drawHudScreensaver() {
+  const Theme& t = SYS.theme();
+  CANVAS->fillScreen(0x000000);
+  // Subtle accent bar top
+  CANVAS->fillRoundRect(scrW() / 2 - 22, 10, 44, 3, 2, mixColor(0x000000, t.primary, 0.55f));
+  CANVAS->setFont(&fonts::FreeSansBold24pt7b);
+  CANVAS->setTextDatum(middle_center);
+  CANVAS->setTextColor(mixColor(0x000000, t.primary, 0.85f));
+  String ts = SYS.clockValid() ? SYS.timeStr() : String("--:--");
+  CANVAS->drawString(ts.c_str(), scrW() / 2, 54);
+  CANVAS->setFont(&fonts::Font2);
+  CANVAS->setTextColor(mixColor(0x000000, t.sub, 0.80f));
+  String info = SYS.clockValid() ? SYS.dateStr() : String("CardOS ADV");
+  CANVAS->drawString(info.c_str(), scrW() / 2, 86);
+  int lvl = SYS.batteryLevel();
+  char bat[24];
+  snprintf(bat, sizeof(bat), "BAT %d%%  %s", lvl < 0 ? 0 : lvl,
+           WIFI_MGR.isConnected() ? "Wi-Fi OK" : "Hors ligne");
+  CANVAS->fillRoundRect(scrW() / 2 - 58, 102, 116, 16, 8, 0x10141A);
+  CANVAS->setTextColor(t.sub);
+  CANVAS->drawString(bat, scrW() / 2, 110);
+  CANVAS->setTextDatum(top_left);
 }
 
 void setup() {
@@ -79,6 +132,7 @@ void setup() {
   SYS.begin();
   uiInit();
   STO.begin();
+  SYS.rebuildTheme();
   AudioFX::init();
   SYS.startBootWifi();
   REGISTRY.begin();
@@ -94,7 +148,7 @@ void loop() {
   M5Cardputer.update();
   bool g0Clicked = M5Cardputer.BtnA.wasClicked();
   AppBase* curApp = TASKS.activeApp();
-  bool textMode = (!g_quick.active && curApp && curApp->wantsTextInput());
+  bool textMode = (!g_quick.active && ((curApp && curApp->wantsTextInput()) || (!curApp && g_launcher && g_launcher->isSearching())));
   pollInput(g_in, textMode, g0Clicked);
 
   bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
@@ -167,6 +221,14 @@ void loop() {
     in.consumeNav();
   } else {
     g_quick.tickAnim(in.dt);
+  }
+
+  // --- Ecran de veille HUD (style NucleoOS) ---
+  if (SYS.isDimmed() && SYS.s.hudScreensaver && !g_quick.active && !SYS.s.torch) {
+    drawHudScreensaver();
+    CANVAS->pushSprite(0, 0);
+    delay(40);
+    return;
   }
 
   // --- Lampe torche ---

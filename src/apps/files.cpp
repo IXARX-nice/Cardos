@@ -13,7 +13,7 @@ class FilesApp : public AppBase {
 public:
   const char* title() const override { return "Fichiers"; }
   bool wantsEsc() const override {
-    return _mode == Mode::Browse && !_prompt.active && !_ctxMenu.active();
+    return _mode == Mode::Browse && _path == "/" && !_prompt.active && !_ctxMenu.active();
   }
   bool wantsTextInput() const override { return _prompt.active; }
 
@@ -290,7 +290,7 @@ private:
     if (in.pUp && _sel > 0) { _sel--; _confirmDelete = false; AudioFX::navTick(); }
     if (in.pEnter) openSelected();
     if (in.pPaneSwitch) { openContextMenu(); return; }
-    if (in.pBackspace) {
+    if (in.pBackspace || (in.pEsc && _path != "/")) {
       if (_path != "/") {
         int s = _path.lastIndexOf('/');
         _path = (s <= 0) ? "/" : _path.substring(0, s);

@@ -200,6 +200,9 @@ void AppRegistry::begin() {
   registerNative("app-installer", "Installer",  "IN", 0xFBBF24, "systeme", "Installer .capp download",  createAppInstallerApp);
   registerNative("app-store",     "Store",      "ST", 0xA78BFA, "systeme", "Telecharger des .capp",     createAppStoreApp);
   registerNative("app-studio",    "Studio",     "<>", 0xFB7185, "outil",   "Creer ses apps CardScript", createAppStudioApp);
+  registerNative("terminal",      "Terminal",   ">_", 0x38BDF8, "outil",   "Console systeme locale",    createTerminalApp);
+  registerNative("converter",     "Convert",    "CV", 0xFBBF24, "outil",   "Unites & bases DEC/HEX/BIN",createConverterApp);
+  registerNative("todo",          "Taches",     "TD", 0x4ADE80, "outil",   "Checklist persistante",     createTodoApp);
   registerNative("settings",      "Parametres", "*",  0xCBD5E1, "systeme", "Systeme, themes, store",    createSettingsApp);
 
   // Synchronise les manifests des apps systeme dans /cardos/application/<id>/

@@ -32,3 +32,8 @@ AppBase* createAppStudioApp();
 AppBase* createScriptApp(const String& appDir, const CardApp::AppManifest& manifest);
 AppBase* createScriptAppFromSource(const String& appName, const String& source,
                                    uint32_t perms = CardApp::PERM_STORAGE | CardApp::PERM_AUDIO);
+
+// Productivite NucleoOS-class (v1.4.0)
+AppBase* createTerminalApp();
+AppBase* createConverterApp();
+AppBase* createTodoApp();

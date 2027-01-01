@@ -10,13 +10,93 @@
 #include <time.h>
 #include <sys/time.h>
 #include <SD.h>
+#include <LittleFS.h>
 #include <esp_system.h>
 #include <stdio.h>
 
 CardSystem SYS;
 
+
+static uint32_t extractBmpSeedColor(const String& path, uint32_t fallback) {
+  if (path.length() == 0) return fallback;
+  fs::FS* fs = nullptr;
+  if (STO.sdOk && SD.exists(path.c_str())) fs = STO.fsByIndex(0);
+  else if (STO.lfsOk && LittleFS.exists(path.c_str())) fs = STO.fsByIndex(1);
+  if (!fs) return fallback;
+  File f = fs->open(path.c_str(), "r");
+  if (!f) return fallback;
+  uint8_t hdr[54];
+  if (f.read(hdr, 54) != 54 || hdr[0] != 'B' || hdr[1] != 'M') { f.close(); return fallback; }
+  uint32_t off = (uint32_t)hdr[10] | ((uint32_t)hdr[11] << 8) | ((uint32_t)hdr[12] << 16) | ((uint32_t)hdr[13] << 24);
+  int32_t w = (int32_t)((uint32_t)hdr[18] | ((uint32_t)hdr[19] << 8) | ((uint32_t)hdr[20] << 16) | ((uint32_t)hdr[21] << 24));
+  int32_t h = (int32_t)((uint32_t)hdr[22] | ((uint32_t)hdr[23] << 8) | ((uint32_t)hdr[24] << 16) | ((uint32_t)hdr[25] << 24));
+  uint16_t bpp = (uint16_t)hdr[28] | ((uint16_t)hdr[29] << 8);
+  if (w <= 0 || h == 0 || bpp != 24) { f.close(); return fallback; }
+  int32_t ah = h < 0 ? -h : h;
+  uint32_t rowStride = ((uint32_t)w * 3u + 3u) & ~3u;
+  // Echantillonne jusqu'a 36 pixels repartis et retient la teinte la plus vive
+  double sr = 0, sg = 0, sb = 0, sw = 0;
+  for (int gy = 0; gy < 6; gy++) {
+    uint32_t py = (uint32_t)((gy * 2 + 1) * ah / 12);
+    for (int gx = 0; gx < 6; gx++) {
+      uint32_t px = (uint32_t)((gx * 2 + 1) * w / 12);
+      if (!f.seek(off + py * rowStride + px * 3u)) continue;
+      uint8_t bgr[3];
+      if (f.read(bgr, 3) != 3) continue;
+      uint32_t col = ((uint32_t)bgr[2] << 16) | ((uint32_t)bgr[1] << 8) | bgr[0];
+      float hh, ss, ll;
+      rgbToHsl(col, hh, ss, ll);
+      if (ll > 0.12f && ll < 0.88f) {
+        double wt = (double)(ss * ss + 0.08f);
+        sr += bgr[2] * wt;
+        sg += bgr[1] * wt;
+        sb += bgr[0] * wt;
+        sw += wt;
+      }
+    }
+  }
+  f.close();
+  if (sw < 0.1) return fallback;
+  uint32_t r = (uint32_t)(sr / sw);
+  uint32_t g = (uint32_t)(sg / sw);
+  uint32_t b = (uint32_t)(sb / sw);
+  if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+  return (r << 16) | (g << 8) | b;
+}
+
+void CardSystem::rebuildTheme() {
+  uint8_t idx = s.theme % THEME_COUNT;
+  uint32_t seed = THEME_SEEDS[idx];
+  if (s.wallDynamicColor && s.wallpaperPath.length() > 0) {
+    seed = extractBmpSeedColor(s.wallpaperPath, seed);
+  }
+  _seedColor = seed;
+  M3Style st = (M3Style)(s.m3Style % (uint8_t)M3Style::COUNT);
+  bool isAmoled = (idx == 4);
+  const char* nm = (s.wallDynamicColor && s.wallpaperPath.length() > 0) ? "Dynamique" : THEMES[idx].name;
+  _activeTheme = generateMonetTheme(nm, seed, st, isAmoled);
+}
+
+void CardSystem::setM3Style(uint8_t st) {
+  s.m3Style = st % (uint8_t)M3Style::COUNT;
+  rebuildTheme();
+  save();
+}
+
+void CardSystem::setWallDynamicColor(bool on) {
+  s.wallDynamicColor = on;
+  rebuildTheme();
+  save();
+}
+
+void CardSystem::setHudScreensaver(bool on) {
+  s.hudScreensaver = on;
+  save();
+}
+
 void CardSystem::begin() {
   load();
+  rebuildTheme();
   _lastActivityMs = millis();
   _dimmed = false;
   applyBrightness();
@@ -31,10 +111,14 @@ void CardSystem::load() {
   s.volume = p.getUChar("vol", s.volume);
   s.silent = p.getBool("silent", s.silent);
   s.wifiAutoBoot = p.getBool("wboot", s.wifiAutoBoot);
+  s.btOn = p.getBool("bton", s.btOn);
   s.ebookFont = p.getChar("ebookfont", s.ebookFont);
   s.dimTimeoutSec = CardLogic::normalizeDimTimeout(p.getUChar("dimsec", s.dimTimeoutSec));
   s.wallpaperPath = p.getString("wall", "");
   s.storeUrl = p.getString("storeurl", "");
+  s.m3Style = p.getUChar("m3style", s.m3Style);
+  s.wallDynamicColor = p.getBool("m3wall", s.wallDynamicColor);
+  s.hudScreensaver = p.getBool("hudss", s.hudScreensaver);
   if (s.wallpaperPath.length() && !CardLogic::isValidWallpaperPath(s.wallpaperPath.c_str())) {
     s.wallpaperPath = "";
   }
@@ -49,10 +133,14 @@ void CardSystem::save() {
   p.putUChar("vol", s.volume);
   p.putBool("silent", s.silent);
   p.putBool("wboot", s.wifiAutoBoot);
+  p.putBool("bton", s.btOn);
   p.putChar("ebookfont", s.ebookFont);
   p.putUChar("dimsec", s.dimTimeoutSec);
   p.putString("wall", s.wallpaperPath);
   p.putString("storeurl", s.storeUrl);
+  p.putUChar("m3style", s.m3Style);
+  p.putBool("m3wall", s.wallDynamicColor);
+  p.putBool("hudss", s.hudScreensaver);
   p.end();
 }
 
@@ -90,6 +178,7 @@ void CardSystem::setDimTimeout(uint8_t sec) {
 
 void CardSystem::setWifiAutoBoot(bool on) {
   s.wifiAutoBoot = on;
+  WIFI_MGR.autoReconnect = on;
   save();
 }
 
@@ -106,11 +195,13 @@ String CardSystem::activeStoreUrl() const {
 void CardSystem::setWallpaper(const String& path) {
   if (path.length() == 0) {
     s.wallpaperPath = "";
+    rebuildTheme();
     save();
     return;
   }
   if (!CardLogic::isValidWallpaperPath(path.c_str())) return;
   s.wallpaperPath = path;
+  rebuildTheme();
   save();
 }
 
@@ -141,6 +232,7 @@ void CardSystem::setWifi(bool on) {
 
 void CardSystem::setBt(bool on) {
   s.btOn = on;
+  save();
 }
 
 void CardSystem::startBootWifi() {

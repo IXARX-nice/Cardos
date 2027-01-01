@@ -1,5 +1,6 @@
 #include "core/ui.h"
 #include "core/system.h"
+#include "core/wifi_mgr.h"
 #include "core/storage.h"
 #include "core/theme.h"
 #include "core/input.h"
@@ -87,7 +88,8 @@ void drawStatusBar(const char* title) {
   const Theme& t = th();
   int w = scrW();
   // Fond surfaceContainerLow + separateur net 1px (esprit Bruce)
-  CANVAS->fillRect(0, 0, w, STATUS_H, t.surfaceContainerLow);
+  CANVAS->fillRect(0, 0, w, STATUS_H, t.surfaceContainerLowest);
+  CANVAS->fillRoundRect(3, 2, w - 6, STATUS_H - 3, 8, t.surfaceContainerLow);
   CANVAS->drawFastHLine(0, STATUS_H - 1, w, t.outlineVariant);
   // Ligne d'accent fine en haut (signature Material/Bruce)
   CANVAS->fillRect(0, 0, 3, STATUS_H - 1, t.primary);
@@ -118,8 +120,8 @@ void drawStatusBar(const char* title) {
     CANVAS->drawString("B", rx, STATUS_H / 2);
     rx -= 10;
   }
-  bool wifiConn = (WiFi.status() == WL_CONNECTED);
-  if (SYS.s.wifiOn || wifiConn) {
+  bool wifiConn = WIFI_MGR.isConnected();
+  if (WIFI_MGR.isEnabled() || wifiConn) {
     uint32_t wc = wifiConn ? t.ok : t.sub;
     CANVAS->fillCircle(rx - 4, 13, 1, wc);
     CANVAS->drawArc(rx - 4, 13, 3, 4, 225.f, 315.f, wc);

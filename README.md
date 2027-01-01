@@ -9,7 +9,7 @@
 [![Board](https://img.shields.io/badge/M5Stack-Cardputer%20ADV-FF6B35)](https://docs.m5stack.com/en/core/Cardputer-Adv)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Launcher pixel · Menu rapide sur le bouton **G0** · **18 applications** · Sons synthétisés I2S
+Launcher pixel · Menu rapide sur le bouton **G0** · **26 applications natives** + apps `.capp` · Sons synthétisés I2S
 Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et le clavier 56 touches.
 
 </div>
@@ -25,6 +25,19 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | 🔊 **Audio** | Effets sonores synthétisés (ES8311 + ampli 1 W), dictaphone, piano, boîte à rythmes |
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
 | 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, Wi-Fi, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
+
+## 🆕 Nouveautés v1.4.0 (Material You 3 + rival NucleoOS)
+- **True Material You (Material Design 3)** : 5 palettes tonales générées depuis la couleur seed (`accent1/2/3`, `neutral1/2`), 5 styles (`Tonal Spot`, `Vibrant`, `Expressive`, `Mono`, `Fruit Salad`) et **extraction dynamique de couleur depuis le fond d'écran BMP**.
+- **Démarrage HyperOS 2** : anneau orbital bleu lumineux multi-couches avec **`card.Os`** centré.
+- **Audio Studio entièrement réparé** : libération/réactivation propre du codec ES8311 (`ensureSpeaker()`), lecture WAV à 3 buffers tournants + parseur RIFF streaming (sans bip parasite), dictaphone PCM 16 bits propre, vrai clavier piano blanc/noir et boîte à rythmes 4 pistes (`70–180 BPM`).
+- **Fichiers** : `Esc` remonte désormais au dossier parent (quitte l'app uniquement à `/`).
+- **Wi-Fi & Bluetooth unifiés** : connexion automatique au démarrage gérée par `WIFI_MGR`, bascules synchronisées partout, sous-pages **Wi-Fi connus** (connecter / oublier) et **Appareils BT** (scan BLE) directement dans **Paramètres**.
+- **Fonctionnalités style NucleoOS** :
+  - **Recherche instantanée** dans le launcher (`f`).
+  - **Veille HUD** minimaliste horloge sur fond noir AMOLED quand l'écran se dimme.
+  - **Terminal** local (`ls`, `cat`, `info`, `ram`, `sd`, `wifi`, `date`, `apps`, `clear`, `reboot`).
+  - **Convertisseur** universel hors-ligne (longueur, masse, température, données, bases DEC/HEX/BIN/OCT).
+  - **Tâches** : checklist persistante (`/cardos/system/todos.txt`).
 
 ## 🚀 Démarrage rapide
 

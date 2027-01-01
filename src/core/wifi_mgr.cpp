@@ -12,12 +12,16 @@ static const char* WIFI_FILE = DIR_SYSTEM "/wifi.txt";
 
 void WifiManager::begin() {
   loadSaved();
-  _enabled = SYS.s.wifiOn;
-  _state = _enabled ? WifiState::Idle : WifiState::Off;
   autoReconnect = SYS.s.wifiAutoBoot;
-  if (SYS.s.wifiAutoBoot && !_saved.empty()) {
+  if (SYS.s.wifiAutoBoot) {
     setEnabled(true);
-    connectBestSaved();
+    if (!_saved.empty()) {
+      _savedTryIdx = (int)_saved.size() - 1;
+      connectBestSaved();
+    }
+  } else {
+    _enabled = false;
+    _state = WifiState::Off;
   }
 }
 
