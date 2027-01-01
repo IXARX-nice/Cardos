@@ -3,6 +3,7 @@
 #include "core/i18n.h"
 #include "core/logic2.h"
 #include "core/audio.h"
+#include "core/system.h"
 #include "core/wifi_mgr.h"
 #include <M5Cardputer.h>
 #include <WiFi.h>
