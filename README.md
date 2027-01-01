@@ -45,13 +45,13 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 - **Wi-Fi unifié dans Paramètres** : l'application Wi-Fi autonome est retirée. Toute la gestion Wi-Fi (État, auto-boot, Scanner asynchrone, Réseaux connus) vit dans **une seule section `Wi-Fi` dans Paramètres**, réellement persistée sur la carte SD dans **`/cardos/system/wifi.txt`**.
 - **Stockage système 100 % sur carte SD** : aucun dossier `/cardos/` n'est créé dans LittleFS. Au démarrage sans carte SD FAT32, un écran bloquant **« Carte SD non détectée »** s'affiche tant qu'une carte n'est pas insérée (`ENT`/`G0` pour réessayer, `r` pour redémarrer).
 
-## 🆕 Nouveautés v1.4.0 (Material You 3 + rival NucleoOS)
+## 🆕 Nouveautés v1.4.0 (Material You 3)
 - **True Material You (Material Design 3)** : 5 palettes tonales générées depuis la couleur seed (`accent1/2/3`, `neutral1/2`), 5 styles (`Tonal Spot`, `Vibrant`, `Expressive`, `Mono`, `Fruit Salad`) et **extraction dynamique de couleur depuis le fond d'écran BMP**.
 - **Démarrage HyperOS 2** : anneau orbital bleu lumineux multi-couches avec **`card.Os`** centré.
 - **Audio Studio entièrement réparé** : libération/réactivation propre du codec ES8311 (`ensureSpeaker()`), lecture WAV à 3 buffers tournants + parseur RIFF streaming (sans bip parasite), dictaphone PCM 16 bits propre, vrai clavier piano blanc/noir et boîte à rythmes 4 pistes (`70–180 BPM`).
 - **Fichiers** : `Esc` remonte désormais au dossier parent (quitte l'app uniquement à `/`).
 - **Wi-Fi & Bluetooth unifiés** : connexion automatique au démarrage gérée par `WIFI_MGR`, bascules synchronisées partout, sous-pages **Wi-Fi connus** (connecter / oublier) et **Appareils BT** (scan BLE) directement dans **Paramètres**.
-- **Fonctionnalités style NucleoOS** :
+- **Fonctionnalités** :
   - **Recherche instantanée** dans le launcher (`f`).
   - **Veille HUD** minimaliste horloge sur fond noir AMOLED quand l'écran se dimme.
   - **Terminal** local (`ls`, `cat`, `info`, `ram`, `sd`, `wifi`, `date`, `apps`, `clear`, `reboot`).
