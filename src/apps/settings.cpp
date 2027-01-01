@@ -56,9 +56,12 @@ public:
     _confirmFormat = false;
     _prompt.active = false;
     _promptMode = 0;
-    _menu.reset();
     scanWallpapers();
+    _menu.setEmbedded(true);
+    _menu.setSplitWidth(122);
     rebuildItems();
+    _menu.configure("OS", "Reglages", _items, NITEMS);
+    _menu.setSel(0);
   }
 
   void onExit() override {
@@ -110,12 +113,18 @@ public:
     }
 
     rebuildItems();
-    SubMenuAction act = _menu.update(in);
-    if (act.delta != 0) {
-      adjust(act.index, act.delta);
+    SubMenuResult r = _menu.update(in);
+    if (r.event == SubMenuEvent::SelectionChanged) {
+      _confirmFormat = false;
+    } else if (r.event == SubMenuEvent::AdjustedLeft) {
+      adjust(r.itemIdx, -1);
       rebuildItems();
-    } else if (act.activated) {
-      activate(act.index);
+    } else if (r.event == SubMenuEvent::AdjustedRight) {
+      adjust(r.itemIdx, 1);
+      rebuildItems();
+    } else if (r.event == SubMenuEvent::ItemActivated) {
+      if (r.itemIdx <= 5) adjust(r.itemIdx, 1);
+      else activate(r.itemIdx);
       rebuildItems();
     }
     draw();
@@ -345,12 +354,12 @@ private:
     snprintf(_valBuf[16], 28, CARDOS_VERSION);
     snprintf(_valBuf[17], 28, "Reboot");
 
-    _items[0]  = {"Theme",        "Palette seed M3",                  "< >", _valBuf[0],  2, false, 0.f, th().primary};
-    _items[1]  = {"Style M3",     "Tonal Spot / Vibrant\nExpressive", "< >", _valBuf[1],  2, false, 0.f, th().secondary};
-    _items[2]  = {"Luminosite",   "Retroeclairage ecran",             "< >", _valBuf[2],  4, false, SYS.s.brightness / 255.f, 0};
-    _items[3]  = {"Volume HP",    "Haut-parleur ES8311",              "< >", _valBuf[3],  4, false, SYS.s.volume / 255.f, 0};
-    _items[4]  = {"Auto-dim",     "Mise en veille 10-30s",            "< >", _valBuf[4],  2, false, 0.f, 0};
-    _items[5]  = {"Fond ecran",   "BMP 240x135 sur SD",               "< >", _valBuf[5],  2, false, 0.f, 0};
+    _items[0]  = {"Theme",        "Palette seed M3",                  "< >", _valBuf[0],  3, false, 0.f, th().primary};
+    _items[1]  = {"Style M3",     "Tonal Spot / Vibrant\nExpressive", "< >", _valBuf[1],  3, false, 0.f, th().secondary};
+    _items[2]  = {"Luminosite",   "Retroeclairage ecran",             "< >", _valBuf[2],  2, false, SYS.s.brightness / 255.f, 0};
+    _items[3]  = {"Volume HP",    "Haut-parleur ES8311",              "< >", _valBuf[3],  2, false, SYS.s.volume / 255.f, 0};
+    _items[4]  = {"Auto-dim",     "Mise en veille 10-30s",            "< >", _valBuf[4],  3, false, 0.f, 0};
+    _items[5]  = {"Fond ecran",   "BMP 240x135 sur SD",               "< >", _valBuf[5],  3, false, 0.f, 0};
     _items[6]  = {"Couleur fond", "Palette auto depuis\nle fond BMP", "ENT", _valBuf[6],  1, SYS.s.wallDynamicColor, 0.f, 0};
     _items[7]  = {"Veille HUD",   "Horloge AMOLED\nquand dim actif",  "ENT", _valBuf[7],  1, SYS.s.hudScreensaver, 0.f, 0};
     _items[8]  = {"Silencieux",   "Coupe les sons UI",                "ENT", _valBuf[8],  1, SYS.s.silent, 0.f, 0};
