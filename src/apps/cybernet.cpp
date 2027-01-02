@@ -65,7 +65,7 @@ private:
   TextPrompt _prompt;
   int _promptMode = 0;
 
-  WiFiClient _tcp;
+  mutable WiFiClient _tcp;
   String _host = "192.168.1.1";
   int _port = 23;
   std::vector<String> _termLines;
