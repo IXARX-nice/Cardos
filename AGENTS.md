@@ -4,7 +4,7 @@ Guide de référence pour tout agent de code travaillant sur ce dépôt.
 Lire ce document avant toute modification structurelle.
 
 ## 1. Identité du projet
-- **Produit** : CardOS ADV (`v2.0.0`, API `1`) — mini-OS autonome **Material You 3** pour **M5Stack Cardputer ADV** (K132-Adv, Stamp-S3A), sans serveur ni interface Web.
+- **Produit** : CardOS ADV (`v2.1.0`, API `1`) — mini-OS autonome **Material You 3** pour **M5Stack Cardputer ADV** (K132-Adv, Stamp-S3A), sans serveur ni interface Web.
 - **Stack** : PlatformIO · framework Arduino (`espressif32@6.9.0`, `m5stack-stamps3`) · `M5Cardputer@^1.1.1` · `M5Unified@^0.2.19` · `M5GFX@^0.2.26` · `IRremoteESP8266` · Bluedroid intégré.
 - **Cible** : ESP32-S3FN8 (**8 Mo flash, SANS PSRAM**, `board_build.arduino.memory_type = qio_qspi`, `240 MHz`).
 - **Dépôt** : `https://github.com/IXARX-nice/Cardos` (branche `main`, **format d'objets Git SHA-256**).
@@ -52,7 +52,7 @@ include/
   config.h                       # version, pins ADV, URL Store, chemins /cardos/*
   core/
     app.h                        # contrat AppBase (onEnter/onUpdate/onExit/wantsEsc/fullscreen)
-    appregistry.h                # AppRegistry : 32 apps natives + scripts .capp dynamiques
+    appregistry.h                # AppRegistry : 37 apps natives + scripts .capp dynamiques
     anim.h                       # courbes d'animation / transitions fluides
     audio.h                      # AudioFX : SFX non-bloquants (respecte mode silencieux)
     capp.h                       # format ZIP .capp (STORE/DEFLATE) + sécurité path-traversal (C++11 pur)
@@ -69,7 +69,7 @@ include/
     wavplayer.h                  # WavStreamer triple-buffer pour lecture WAV sans glitch
     wifi_mgr.h                   # WifiManager : auto-boot, scan async, /cardos/system/wifi.txt
   ui/
-    appicons.h                   # 32 icônes vectorielles Material You + icône .capp
+    appicons.h                   # 37 icônes vectorielles Material You + icône .capp
     launcher.h                   # grille réordonnable, recherche ('f'), pagination fluide
     quickmenu.h                  # centre de contrôle G0 (5×2 tuiles + sliders + Tâches intégrées)
     submenu.h                    # SubMenu split-pane réutilisable (Settings, Files, Apps, Studio)
@@ -78,7 +78,7 @@ src/
   main.cpp                       # boot HyperOS 2 ("card.Os"), check SD bloquant, choix langue 1er boot, boucle
   core/*.cpp                     # implémentations noyau
   ui/*.cpp                       # appicons, launcher, quickmenu, submenu
-  apps/                          # 32 apps natives + scriptapp.cpp (runtime .capp)
+  apps/                          # 37 apps natives + scriptapp.cpp (runtime .capp)
     files.cpp, notes.cpp, calc.cpp, clock.cpp, todo.cpp, converter.cpp, terminal.cpp,
     ebook.cpp, audio.cpp, nettools.cpp, ble.cpp, pentest.cpp, ir.cpp, gpio.cpp,
     snake.cpp, tetris.cpp, flappy.cpp, geodash.cpp, game2048.cpp, chip8.cpp,
@@ -132,7 +132,7 @@ store/
 - **Format `.capp`** (`include/core/capp.h`) : ZIP standard (`STORE` / `DEFLATE`), `manifest.json` + `main.card`, taille max `128 Ko`, validation anti path-traversal (`isSafeAppId`, `isSafeArchiveEntry`).
 - **`AppStore`** télécharge exclusivement dans `/cardos/download/<id>-<ver>.capp` (via `.part` puis rename atomique) depuis `STORE_DEFAULT_URL` (modifiable dans `Paramètres > URL Store`).
 - **`AppInstaller`** liste exclusivement `SD:/cardos/download/*.capp`.
-- **`AppRegistry`** unifie les **32 apps natives** (manifests synchronisés sous `/cardos/application/<id>/`) et les scripts `.capp` chargés dynamiquement par `reload()`.
+- **`AppRegistry`** unifie les **37 apps natives** (manifests synchronisés sous `/cardos/application/<id>/`) et les scripts `.capp` chargés dynamiquement par `reload()`.
 - **`OTA_MGR`** (`core/ota_mgr.h/cpp`) : vérifie `releases/latest` sur GitHub, télécharge en chunks de 2 Ko vers `SD:/cardos/ota/cardos-adv-<ver>.bin.part`, vérifie SHA-256 (`digest`), renomme sans jamais supprimer les anciennes versions (compatible M5Launcher).
 - **`logic2.h`** : logique pure C++11 testable sur hôte (semver, `isSafeScriptPin`, Base32, résistances, Morse, FFT64, `rmsToDb`, `freqToNote`, `encodeQr` V1–V3).
 - **`docs/`** : flasher Web Serial GitHub Pages (`esp-web-tools@10`).

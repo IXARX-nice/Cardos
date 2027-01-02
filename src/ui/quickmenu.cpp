@@ -6,6 +6,7 @@
 #include "core/audio.h"
 #include "core/theme.h"
 #include "core/ota_mgr.h"
+#include "core/cyberdeck.h"
 #include <stdio.h>
 
 static constexpr int TILE_COLS = 5;
@@ -577,7 +578,7 @@ void QuickMenu::draw() {
   int lvl = SYS.batteryLevel();
   if (lvl < 0) lvl = 0;
   char info[48];
-  snprintf(info, sizeof(info), "%s%sBAT %d%% %uK", OTA_MGR.hasUpdate() ? "OTA! " : "", SYS.s.dnd ? "DND " : "", lvl, (unsigned)(ESP.getFreeHeap() / 1024));
+  snprintf(info, sizeof(info), "%s%sB%d %dC %d%%", OTA_MGR.hasUpdate() ? "OTA " : "", SYS.s.dnd ? "DND " : "", BgTasks::activeCount(), (int)ThermalMgr::dieTempC(), lvl);
   CANVAS->setFont(&fonts::Font0);
   CANVAS->setTextColor(t.sub);
   CANVAS->setTextDatum(middle_right);

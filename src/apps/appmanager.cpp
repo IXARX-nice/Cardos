@@ -112,6 +112,11 @@ private:
     if (strcmp(id, "mines") == 0) return L3("Demineur classique", "Classic Minesweeper", "Prato fiorito classico");
     if (strcmp(id, "breakout") == 0) return L3("Casse-briques retro", "Retro Breakout game", "Breakout retro");
     if (strcmp(id, "scores") == 0) return L3("Tableau scores unifie", "Unified high scores", "Classifica unificata");
+    if (strcmp(id, "cybernet") == 0) return L3("PCAP, Telnet, DNS, Ports", "PCAP, Telnet, DNS, Ports", "PCAP, Telnet, DNS, Porte");
+    if (strcmp(id, "hwdeck") == 0) return L3("UART, Logic, CapBus, IMU", "UART, Logic, CapBus, IMU", "UART, Logic, CapBus, IMU");
+    if (strcmp(id, "cybersec") == 0) return L3("AES-GCM, Secrets, HEX", "AES-GCM, Secrets, HEX", "AES-GCM, Segreti, HEX");
+    if (strcmp(id, "codepad") == 0) return L3("Editeur onglets + Run", "Tabbed editor + Run", "Editor schede + Run");
+    if (strcmp(id, "deckinfo") == 0) return L3("Thermique, Loadouts, BG", "Thermal, Loadouts, BG", "Termica, Loadout, BG");
     if (strcmp(id, "settings") == 0) return L3("Systeme, themes, store", "System, themes, store", "Sistema, temi, store");
     return fallback;
   }

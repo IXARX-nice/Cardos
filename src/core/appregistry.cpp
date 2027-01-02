@@ -210,6 +210,11 @@ void AppRegistry::begin() {
   registerNative("mines",         "Demineur",   "MN", 0xFB7185, "jeu",     "Demineur classique",        createMinesweeperApp);
   registerNative("breakout",      "CasseBr",    "CB", 0x34D399, "jeu",     "Casse-briques retro",       createBreakoutApp);
   registerNative("scores",        "Scores",     "SC", 0xFBBF24, "jeu",     "Tableau scores unifie",     createScoresApp);
+  registerNative("cybernet",      "Cyber Net",  "CN", 0x38BDF8, "reseau",  "PCAP, Telnet, DNS, Ports",  createCyberNetApp);
+  registerNative("hwdeck",        "HW Deck",    "HW", 0xFB923C, "outil",   "UART, Logic, CapBus, IMU",  createHwDeckApp);
+  registerNative("cybersec",      "CryptoHEX",  "CX", 0xA78BFA, "secu",    "AES-GCM, Secrets, HEX",     createCyberSecApp);
+  registerNative("codepad",       "CodePad",    "CP", 0x34D399, "dev",     "Editeur onglets + Run",     createCodePadApp);
+  registerNative("deckinfo",      "Cyberdeck",  "CD", 0xF472B6, "systeme", "Thermique, Loadouts, BG",   createDeckInfoApp);
   registerNative("settings",      "Parametres", "*",  0xCBD5E1, "systeme", "Systeme, themes, store",    createSettingsApp);
 
   // Synchronise les manifests des apps systeme dans /cardos/application/<id>/

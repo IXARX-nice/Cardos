@@ -276,6 +276,44 @@ bool drawAppIcon(const char* id, int cx, int cy, uint32_t fg, uint32_t bg) {
     c->fillRect(cx + 3, cy - 1, 3, 7, fg);
     return true;
   }
+  if (strcmp(id, "cybernet") == 0) {
+    c->drawCircle(cx, cy, 6, fg);
+    c->drawCircle(cx, cy, 3, fg);
+    c->fillCircle(cx, cy, 1, fg);
+    c->drawLine(cx, cy, cx + 5, cy - 4, fg);
+    return true;
+  }
+  if (strcmp(id, "hwdeck") == 0) {
+    c->drawLine(cx - 6, cy + 3, cx - 3, cy + 3, fg);
+    c->drawLine(cx - 3, cy + 3, cx - 3, cy - 3, fg);
+    c->drawLine(cx - 3, cy - 3, cx + 1, cy - 3, fg);
+    c->drawLine(cx + 1, cy - 3, cx + 1, cy + 3, fg);
+    c->drawLine(cx + 1, cy + 3, cx + 6, cy + 3, fg);
+    return true;
+  }
+  if (strcmp(id, "cybersec") == 0) {
+    c->fillRoundRect(cx - 6, cy - 4, 12, 9, 2, fg);
+    c->drawFastHLine(cx - 4, cy - 1, 3, bg);
+    c->drawFastHLine(cx + 1, cy - 1, 3, bg);
+    c->drawFastHLine(cx - 4, cy + 2, 8, bg);
+    return true;
+  }
+  if (strcmp(id, "codepad") == 0) {
+    c->drawLine(cx - 2, cy - 4, cx - 6, cy, fg);
+    c->drawLine(cx - 6, cy, cx - 2, cy + 4, fg);
+    c->drawLine(cx + 2, cy - 4, cx + 6, cy, fg);
+    c->drawLine(cx + 6, cy, cx + 2, cy + 4, fg);
+    return true;
+  }
+  if (strcmp(id, "deckinfo") == 0) {
+    c->drawRoundRect(cx - 5, cy - 5, 10, 10, 2, fg);
+    c->fillRect(cx - 2, cy - 2, 4, 4, fg);
+    c->drawFastVLine(cx - 2, cy - 7, 2, fg);
+    c->drawFastVLine(cx + 2, cy - 7, 2, fg);
+    c->drawFastVLine(cx - 2, cy + 5, 2, fg);
+    c->drawFastVLine(cx + 2, cy + 5, 2, fg);
+    return true;
+  }
   // Icone modulaire par defaut pour apps .capp
   c->drawRoundRect(cx - 5, cy - 5, 10, 10, 2, fg);
   c->fillCircle(cx, cy, 2, fg);

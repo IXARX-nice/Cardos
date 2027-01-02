@@ -8,6 +8,8 @@
 #include "core/i18n.h"
 #include "core/wifi_mgr.h"
 #include "core/ota_mgr.h"
+#include "core/cyberdeck.h"
+#include "ui/cmdpalette.h"
 #include "core/extras.h"
 #include "core/audio.h"
 #include "core/storage.h"
@@ -26,6 +28,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 
 static Launcher* g_launcher = nullptr;
 static QuickMenu g_quick;
+static CommandPalette g_palette;
 static InputState g_in;
 static bool g_pendingShot = false;
 static uint32_t g_lastLowBatBeep = 0;
@@ -370,7 +373,7 @@ void loop() {
   M5Cardputer.update();
   bool g0Clicked = M5Cardputer.BtnA.wasClicked();
   AppBase* curApp = TASKS.activeApp();
-  bool textMode = (!g_quick.active && ((curApp && curApp->wantsTextInput()) || (!curApp && g_launcher && g_launcher->isSearching())));
+  bool textMode = (g_palette.isVisible() || (!g_quick.active && ((curApp && curApp->wantsTextInput()) || (!curApp && g_launcher && g_launcher->isSearching()))));
   pollInput(g_in, textMode, g0Clicked);
 
   bool anyUserActivity = g0Clicked || g_in.changed || g_in.anyNav() ||
@@ -403,6 +406,28 @@ void loop() {
   SYS.tickTimers();
   SYS.tickBootWifi();
   OTA_MGR.tick();
+  BgTasks::tickAll();
+  if (!g_quick.active && ((g_in.ctrl && g_in.pressed('k')) || (!TASKS.hasActive() && !textMode && g_in.pressed('k')))) {
+    if (!g_palette.isVisible()) g_palette.open();
+    else g_palette.close();
+    g_in.consumeNav();
+  }
+  if (g_palette.isVisible()) {
+    String launchId;
+    bool wantShot = false;
+    if (g_palette.update(g_in, launchId, wantShot)) {
+      if (wantShot) g_pendingShot = true;
+      if (launchId.length() > 0) {
+        const RegisteredApp* ra = REGISTRY.findById(launchId);
+        if (ra) { RegisteredApp cp = *ra; launchApp(cp); }
+      }
+    }
+    g_palette.draw();
+    drawToast(g_in.dt);
+    CANVAS->pushSprite(0, 0);
+    delay(8);
+    return;
+  }
   if (g0Clicked) {
     g_quick.toggle();
     g_in.consumeNav();

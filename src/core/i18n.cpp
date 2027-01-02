@@ -255,6 +255,11 @@ const char* appDisplayName(const char* id, const char* fallback) {
   if (strcmp(id, "mines") == 0)         return L3("Demineur", "Mines", "Prato");
   if (strcmp(id, "breakout") == 0)      return L3("CasseBriques", "Breakout", "Breakout");
   if (strcmp(id, "scores") == 0)        return L3("Scores", "Scores", "Punteggi");
+  if (strcmp(id, "cybernet") == 0)      return L3("Cyber Net", "Cyber Net", "Cyber Net");
+  if (strcmp(id, "hwdeck") == 0)        return L3("HW Deck", "HW Deck", "HW Deck");
+  if (strcmp(id, "cybersec") == 0)      return L3("CryptoHEX", "CryptoHEX", "CryptoHEX");
+  if (strcmp(id, "codepad") == 0)       return L3("CodePad", "CodePad", "CodePad");
+  if (strcmp(id, "deckinfo") == 0)      return L3("Cyberdeck", "Cyberdeck", "Cyberdeck");
   if (strcmp(id, "settings") == 0)      return tr(StrId::APP_SETTINGS);
   return fallback ? fallback : id;
 }

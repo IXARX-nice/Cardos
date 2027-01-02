@@ -26,6 +26,15 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 | 🎮 **Jeux** | Snake, Tetris, Flappy, 2048 et un émulateur **CHIP-8** complet — 60 FPS via sprite double-buffer, zéro scintillement |
 | 🔧 **Pro** | Explorateur de fichiers, notes, calculatrice scientifique/programmeur, NetTools, Bluetooth HID, audit réseau défensif, IR universelle, GPIO/I2C/UART |
 
+## 🆕 Nouveautés v2.1.0 — Cyberdeck Update (OTA)
+- **Command Palette (`Ctrl+K` / `k` sur le launcher)** : lanceur fuzzy instantané pour exécuter des actions OS (`DND`, `Eco/Perf`, `Wi-Fi`, `PCAP`, `DNS`, `OTA`, `Capture`, `Loadout`) ou ouvrir n'importe quelle app.
+- **Cyber Net (`cybernet`)** : capture **PCAP 802.11 strictement passive** (`/cardos/pcap/`, rotation 256 Ko, hop canaux, top SSID), client **Telnet/TCP** léger (`Ctrl+C`/`Ctrl+Q`), **DNS Sinkhole** UDP:53 local (`/cardos/system/dns_block.txt`), **scanner de ports/bannières** LAN (export `scan.csv`) et sonde/config **SOCKS5**.
+- **HW Deck (`hwdeck`)** : pont **USB CDC ↔ EXT UART** (`G13`/`G15`), **analyseur logique / fréquencemètre** GPIO (`G1/G2/G13/G15`), sonde **Cap-Bus / RadioIf** + logger **GNSS NMEA → GPX**, et niveau/télémétrie **IMU BMI270** (verrouillage posé à plat).
+- **Crypto & HEX (`cybersec`)** : chiffrement authentifié **AES-256-GCM** (`.gcm`) + manifestes **`.sha256`**, coffre de **secrets/clés par projet** avec auto-purge RAM (3 min), inspecteur **HEX/ASCII + magic bytes + strings**, et sync **HTTP/WebDAV**.
+- **CodePad (`codepad`)** : éditeur multi-onglets Markdown / CardScript avec coloration syntaxique minimale, recherche (`Ctrl+F`), sauvegarde (`Ctrl+S`) et exécution directe (`Ctrl+R`).
+- **Cyberdeck (`deckinfo`) & OTA avancée** : télémétrie énergétique & thermique ESP32-S3 (auto-throttle 80 MHz à 72 °C), export/import de **loadouts** complets (`/cardos/system/loadouts/`), moniteur de tâches coopératives (`BgTasks`), et vérification visuelle **SHA-256** + garde-fou taille anti-brick dans `Paramètres > OTA` (touche `v`). **37 apps natives** au total, **100 % FR / EN / IT**.
+- *Note* : `BadUSB / DuckyScript` a été volontairement exclu (sécurité). `SSH` complet et `WireGuard` sont différés pour préserver la Flash 8 Mo.
+
 ## 🆕 Nouveautés v2.0.0
 - **OTA GitHub & Archive M5Launcher (`/cardos/ota/`)** : vérification silencieuse de la dernière release GitHub dès la connexion Wi-Fi (badge `OTA` dans la barre d'état et le menu rapide `G0`). Téléchargement en streaming (`2 Ko`) avec contrôle d'intégrité **SHA-256** (`digest` GitHub) enregistré sous **`/cardos/ota/cardos-adv-<version>.bin`**. **Toutes les versions téléchargées sont conservées** afin de pouvoir choisir ou revenir sur une ancienne version directement dans **M5Launcher**.
 - **Flasher Web Serial (GitHub Pages)** : page statique `docs/index.html` (`esp-web-tools@10`) pour flasher les binaires de release depuis Chrome/Edge sans PlatformIO (`bootloader @ 0x0`, `partitions @ 0x8000`, `firmware @ 0x20000`).
@@ -33,10 +42,10 @@ Aucun serveur, aucune interface Web : tout se fait sur l'écran **240×135** et 
 - **Sécurité & BLE** : nouvelle app **Coffre 2FA** (`secvault` : générateur MDP `esp_random()`, **TOTP RFC 6238**, coffre **AES-256-CBC** `.txt`/`.enc`, analyseur de canaux Wi-Fi `1–14`) + inspecteur BLE (`i` : `MAC`, `RSSI`, `SVC`, `MFG`).
 - **Audio Lab, QR, Morse & Résistances** : nouvelle app **Audio Lab** (`audiolab` : spectre **FFT 64**, accordeur note/cents, sonomètre dB estimé + pic), nouvelle app **QR & Morse** (`toolkit` : QR Code V1–V3 vectoriel texte/URL/Wi-Fi + émetteur Morse bip/flash) et onglet **Résistances** 4/5 anneaux dans Convertisseur.
 - **Réseau Pro** : nouvelle app **Net Pro** (`netpro` : chat **ESP-NOW P2P** hors ligne, **Wake-on-LAN**, testeur **HTTP GET**, publisher **MQTT** minimal et **Météo Open-Meteo** sans clé API).
-- **CardScript étendu & Jeux** : API matérielles sandboxées (`i2c_scan/read/write`, `pin_mode`, `digital_read/write`, `pwm_write` limitées aux broches sûres `G1, G2, G13, G15`), nouvelles apps **Démineur** (`mines`), **Casse-Briques** (`breakout`) et tableau des **Scores** unifié (`scores`, branché sur les 7 jeux). **32 apps natives** au total, **100 % FR / EN / IT**.
+- **CardScript étendu & Jeux** : API matérielles sandboxées (`i2c_scan/read/write`, `pin_mode`, `digital_read/write`, `pwm_write` limitées aux broches sûres `G1, G2, G13, G15`), nouvelles apps **Démineur** (`mines`), **Casse-Briques** (`breakout`) et tableau des **Scores** unifié (`scores`, branché sur les 7 jeux). **37 apps natives** au total, **100 % FR / EN / IT**.
 
 ## 🆕 Nouveautés v1.6.1
-- **Traduction intégrale 100 % FR / EN / IT** : audit complet de tout le code source (`core/`, `ui/` et les 32 apps natives + jeux + écosystème `.capp` + portail captif + descriptions dans `Apps` + modèles `Studio`). Ajout du helper zéro-allocation `L3(fr, en, it)` pour traduire dynamiquement tous les messages, toasts, onglets, boîtes de dialogue, menus contextuels et erreurs en temps réel.
+- **Traduction intégrale 100 % FR / EN / IT** : audit complet de tout le code source (`core/`, `ui/` et les 37 apps natives + jeux + écosystème `.capp` + portail captif + descriptions dans `Apps` + modèles `Studio`). Ajout du helper zéro-allocation `L3(fr, en, it)` pour traduire dynamiquement tous les messages, toasts, onglets, boîtes de dialogue, menus contextuels et erreurs en temps réel.
 - **Compatibilité police ASCII garantie** : nettoyage des tirets cadratins (`—`) et caractères accentués hors ASCII dans les chaînes affichées par `Font0`/`Font2`.
 
 ## 🆕 Nouveautés v1.6.0

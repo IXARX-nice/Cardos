@@ -6,6 +6,8 @@
 #include "core/wifi_mgr.h"
 #include "core/storage.h"
 #include "core/ota_mgr.h"
+#include "core/cyberdeck.h"
+#include "core/logic3.h"
 #include "core/extras.h"
 #include "core/audio.h"
 #include "ui/submenu.h"
@@ -638,6 +640,19 @@ private:
       else OTA_MGR.checkAsync();
       AudioFX::ok();
     }
+    if (in.pressed('v') && !_otaBins.empty() && _subSel < (int)_otaBins.size()) {
+      uint32_t sz = 0;
+      String fp = String(DIR_OTA) + "/" + _otaBins[_subSel].name;
+      String hx = OtaVerify::computeSdSha256(fp.c_str(), &sz);
+      bool okSz = CardLogic3::isValidOtaImageSize(sz);
+      if (hx.length() == 64 && okSz) {
+        toast("OK " + hx.substring(0, 8) + ".." + hx.substring(58), 2600);
+        AudioFX::ok();
+      } else {
+        toast(L3("Image suspecte/taille KO", "Bad image size/hash", "Immagine non valida"), 2400);
+        AudioFX::err();
+      }
+    }
     if (in.pressed('b')) { SYS.reboot(); }
     if (in.pDel && !_otaBins.empty() && _subSel < (int)_otaBins.size()) {
       OTA_MGR.deleteDownloaded(_otaBins[_subSel].name);
@@ -679,7 +694,7 @@ private:
     for (auto& b : _otaBins) labels.push_back(b.name + "  " + STO.fmtSize(b.size));
     if (labels.empty()) labels.push_back(L3("(aucun .bin telecharge)", "(no .bin downloaded)", "(nessun .bin scaricato)"));
     _subScroll = drawMenuList(6, CONTENT_Y + 49, scrW() - 12, 12, labels, _subSel, _subScroll, t.primaryContainer, 18);
-    drawFooterBar(L3("ENT:MAJ  r:Verif  b:Reboot  DEL:Sup", "ENT:Upd  r:Chk  b:Reboot  DEL:Del", "ENT:Agg  r:Ctrl  b:Riav  DEL:Elim"));
+    drawFooterBar(L3("ENT:MAJ v:SHA r:Chk b:Boot DEL:Sup", "ENT:Upd v:SHA r:Chk b:Boot DEL:Del", "ENT:Agg v:SHA r:Chk b:Boot DEL:Del"));
   }
 
   void updateBackupPage(const InputState& in) {

@@ -43,3 +43,8 @@ AppBase* createNetProApp();
 AppBase* createMinesweeperApp();
 AppBase* createBreakoutApp();
 AppBase* createScoresApp();
+AppBase* createCyberNetApp();
+AppBase* createHwDeckApp();
+AppBase* createCyberSecApp();
+AppBase* createCodePadApp();
+AppBase* createDeckInfoApp();
